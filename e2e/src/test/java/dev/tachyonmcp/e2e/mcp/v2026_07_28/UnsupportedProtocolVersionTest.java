@@ -113,11 +113,11 @@ class UnsupportedProtocolVersionTest extends AbstractStatelessMcpE2eTest<McpClie
                             + "Content-Type: application/json\r\n"
                             + "Accept: application/json, text/event-stream\r\n"
                             + "MCP-Protocol-Version: v999\r\n"
-                            + "Expect: 100-continue\r\n"
                             + "Content-Length: 2000000\r\n\r\n")
                     .getBytes(StandardCharsets.UTF_8));
             out.flush();
             var refused = readResponse(in);
+            out.write(new byte[2_000_000]);
 
             // language=JSON
             var ping = """

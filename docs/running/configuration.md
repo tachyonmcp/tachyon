@@ -227,7 +227,8 @@ for non-browser clients.
 Preflights and application responses use the same origin matching rules. With a finite
 allowlist, admitted requests carrying an Origin receive `Vary: Origin` even when CORS does
 not grant that origin. Body-limit and expectation errors (`413`/`417`) retain the request's
-CORS decision, including when the connection is reused.
+CORS decision, including when the connection is reused. A rejected request that carried an
+`Expect` header closes the connection, so its body is never read as the next request.
 
 Built in, with no configuration:
 
