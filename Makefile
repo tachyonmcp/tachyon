@@ -110,7 +110,7 @@ format: ## Auto-format code (Spotless + Detekt)
 	@./mvnw compile spotless:apply -Pformat -q $(MAVEN_ARGS)
 	@./mvnw spotless:apply -q $(MAVEN_ARGS) -f examples/weather-mcp-spring-boot
 	@./mvnw install -pl .,tachyon-api,tachyon-core,tachyon-kotlin -am -DskipTests -Dspotbugs.skip -Dspotless.skip -q $(MAVEN_ARGS)
-	@./mvnw exec:java@detekt-format -pl tachyon-kotlin,tachyon-kotlin-kt-schema -Pformat -q $(MAVEN_ARGS)
+	@./mvnw exec:exec@detekt-format -pl tachyon-kotlin,tachyon-kotlin-kt-schema -Pformat -q $(MAVEN_ARGS)
 	@echo " ✅  Done..."
 
 lint: ## Check code style (Spotless + Detekt); SpotBugs runs automatically during build

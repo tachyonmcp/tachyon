@@ -204,12 +204,13 @@
                         <id>detekt</id>
                         <phase>process-test-classes</phase>
                         <goals>
-                            <goal>java</goal>
+                            <goal>exec</goal>
                         </goals>
                         <configuration>
-                            <blockSystemExit>true</blockSystemExit>
-                            <mainClass>dev.detekt.cli.Main</mainClass>
+                            <executable>${java.home}/bin/java</executable>
                             <arguments>
+                                <argument>-jar</argument>
+                                <argument>${settings.localRepository}/dev/detekt/detekt-cli/${detekt.version}/detekt-cli-${detekt.version}-all.jar</argument>
                                 <argument>--build-upon-default-config</argument>
                                 <argument>--config</argument>
                                 <argument>${project.basedir}/../detekt.yml</argument>
@@ -226,18 +227,18 @@
                                 <argument>--report</argument>
                                 <argument>checkstyle:${project.build.directory}/detekt/detekt.xml</argument>
                             </arguments>
-                            <includePluginDependencies>true</includePluginDependencies>
                         </configuration>
                     </execution>
                     <execution>
                         <id>detekt-format</id>
                         <goals>
-                            <goal>java</goal>
+                            <goal>exec</goal>
                         </goals>
                         <configuration>
-                            <blockSystemExit>true</blockSystemExit>
-                            <mainClass>dev.detekt.cli.Main</mainClass>
+                            <executable>${java.home}/bin/java</executable>
                             <arguments>
+                                <argument>-jar</argument>
+                                <argument>${settings.localRepository}/dev/detekt/detekt-cli/${detekt.version}/detekt-cli-${detekt.version}-all.jar</argument>
                                 <argument>--build-upon-default-config</argument>
                                 <argument>--config</argument>
                                 <argument>${project.basedir}/../detekt.yml</argument>
@@ -251,7 +252,6 @@
                                 <argument>${kotlin-language.version}</argument>
                                 <argument>--auto-correct</argument>
                             </arguments>
-                            <includePluginDependencies>true</includePluginDependencies>
                         </configuration>
                     </execution>
                 </executions>

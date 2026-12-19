@@ -349,7 +349,8 @@ internal class StatefulServerTest {
                 icons = listOf(icon),
             ) {
                 TextResourceContents {
-                    text = "{\"id\":\"${param("userId")}\"}"
+                    // language=json
+                    text = """{"id":"${param("userId")}"}"""
                 }
             }
         }.use { handle ->

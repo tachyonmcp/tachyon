@@ -120,7 +120,14 @@ internal class SkillsDslTest {
     }
 
     private fun manifest(name: String): String =
-        "---\nname: $name\ndescription: $name guide\n---\n# $name\n"
+        """
+        ---
+        name: $name
+        description: $name guide
+        ---
+        # $name
+
+        """.trimIndent()
 
     private fun entry(name: String): String {
         val bytes = manifest(name).toByteArray()

@@ -70,8 +70,8 @@ internal class KotlinE2eTest : AbstractStatelessMcpE2eTest<Mcp20251125Client>() 
 
         assert(response.statusCode() == 200) { "Expected 200, got ${response.statusCode()}" }
         val body = response.body()
-        assert(body.contains("\"message\":\"Hello, World!\"")) { "Missing message in: $body" }
-        assert(body.contains("\"text\":\"greeting response\"")) { "Missing text in: $body" }
+        assert(body.contains(""""message":"Hello, World!"""")) { "Missing message in: $body" }
+        assert(body.contains(""""text":"greeting response"""")) { "Missing text in: $body" }
 
         sv.close()
     }
@@ -114,11 +114,11 @@ internal class KotlinE2eTest : AbstractStatelessMcpE2eTest<Mcp20251125Client>() 
         val body = response.body()
         // structuredContent carries the object (unescaped)
         assert(
-            body.contains("\"message\":\"Hello, World!\""),
+            body.contains(""""message":"Hello, World!""""),
         ) { "Missing structuredContent in: $body" }
         // MCP backwards-compat: the serialized JSON is also injected as a text block, where the
         // object's quotes are escaped inside the text string value.
-        assert(body.contains("{\\\"message\\\":\\\"Hello, World!\\\"}")) {
+        assert(body.contains("""{\"message\":\"Hello, World!\"}""")) {
             "Missing serialized-JSON text block in: $body"
         }
 
