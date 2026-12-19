@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * {@link HttpObjectAggregator} whose final rejection responses (413 and 417) carry the rejected
  * request's {@link CorsDecision}, so a browser page sees the status instead of an opaque CORS error.
- * Keeps Netty's close-or-keep-alive rule for the rejection unchanged.
+ * Keeps Netty's close-or-keep-alive rule for the rejection unchanged: a rejected {@code Expect}
+ * request closes the connection, so its body is never read as the next request.
  */
 @InternalApi
 public final class CorsHttpObjectAggregator extends HttpObjectAggregator {

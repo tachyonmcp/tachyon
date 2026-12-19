@@ -43,7 +43,7 @@ Verdict: one static-order pipeline per channel. Every registered `Protocol`'s ha
 | 10 | `accept-header` | `AcceptValidationHandler#INSTANCE` | 406 |
 | 11 | `content-type` | `ContentTypeValidationHandler#INSTANCE` | 415 JSON-RPC `-32600` on POST without `application/json`: a CORS "simple" request no preflight gated. Every POST past `mcp-endpoint`, no path match `ContentTypeValidationHandler#channelRead` |
 | 12 | `stateless-mcp` | `StatelessValidatorHandler` | only stateless server: 404 on session/Last-Event-ID headers, 405 DELETE |
-| 13 | `http-aggregator` | `CorsHttpObjectAggregator(maxContentLength)` | 413/417 with the request's CORS decision; Netty's close rule kept (`CorsHttpObjectAggregator#handleOversizedMessage`). `Expect` rejects are decorated through `CorsHttpObjectAggregator#newContinueResponse` using an independent copy; successful 100 Continue is unchanged |
+| 13 | `http-aggregator` | `CorsHttpObjectAggregator(maxContentLength)` | 413/417 with the request's CORS decision; Netty's close rule kept (`CorsHttpObjectAggregator#handleOversizedMessage`). `Expect` rejects close the connection (Netty ≥ 4.2.22 default, request-smuggling fix) and are decorated through `CorsHttpObjectAggregator#newContinueResponse` using an independent copy; successful 100 Continue is unchanged |
 | 14 | `unsupported-protocol-version` | `UnsupportedProtocolVersionHandler` | 400 JSON-RPC error with body `id` + supported list `UnsupportedProtocolVersionHandler#channelRead` |
 | 15 | `interaction` | `InteractionHandler` | fallback protocol resolve for GET/DELETE; lifecycle events → ctx `InteractionHandler#userEventTriggered` |
 | 16 | `idle` | `IdleStateHandler` | if reader/writer idle > 0 |
