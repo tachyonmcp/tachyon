@@ -1,9 +1,9 @@
 ---
 title: Testing
 tags: [module, testing, e2e, conformance]
-sources: [pom.xml, e2e/src/test/, conformance/, Makefile, reports/pom.xml, tachyon-core/src/test/, .github/workflows/build.yml, .github/workflows/release.yml]
-updated: 2026-11-14
-commit: 734f9997
+sources: [pom.xml, e2e/src/test/, conformance/, Makefile, .github/scripts/verified-main.sh, .github/scripts/build-scope.sh, .github/workflows/examples.yml, reports/pom.xml, tachyon-core/src/test/, .github/workflows/build.yml, .github/workflows/release.yml]
+updated: 2026-12-20
+commit: 70269ace
 ---
 
 # ✅ Testing
@@ -16,8 +16,8 @@ Verdict: E2E-first (AGENTS.md). Real server on port 0, clients = official MCP Ja
 
 | Want | Command |
 |---|---|
-| all + lint + revapi + jmh (CI) | `make ci` — one reactor (`clean verify -Plint -Drevapi.skip=false`) plus the JMH gate; primary JDK only |
-| compat JDKs | `make ci-lite` — same build with javadoc/sources/JaCoCo/SpotBugs/Spotless skipped (~3x faster) |
+| primary build | `make ci` on JDK 25 runs `clean verify -Plint -Drevapi.skip=false`. JMH runs separately. |
+| compatibility | `make ci-lite` verifies on JDK 27. `make ci-install` also installs the tested artifacts on JDK 21. Both skip Javadoc, sources, JaCoCo, SpotBugs and Spotless. |
 | unit + e2e | `make test` |
 | one module | `mvn -q test -pl tachyon-core -am` |
 | Kotlin | `mvn test -pl tachyon-kotlin -am` |
@@ -26,7 +26,11 @@ Verdict: E2E-first (AGENTS.md). Real server on port 0, clients = official MCP Ja
 | format/lint | `make format` / `make lint` (Spotless + Detekt; SpotBugs in build) |
 | release build | `make deploy` — `clean deploy -P release,lint -Drevapi.skip=false`; uploads to Maven Central only with `PUBLISH=true`, otherwise `-DskipPublishing=true` (dry run) |
 
-🔴 Every target routes through `MAVEN_TEST_ARGS` (`Makefile`): with `CI=true` it caps `-Dsurefire.forkCount=1` (pom default is `1C`) and `-Dio.netty.eventLoopThreads=2`. Without the caps a runner forks one JVM per CPU, each sizing its Netty groups at `availableProcessors * 2`, and the build dies with `failed to create a child event loop`. Bare `./mvnw` in a workflow bypasses this — call `make`.
+[Build](../../.github/workflows/build.yml) shares the JDK 21 repository with Spring Boot compatibility tests and SNAPSHOT examples. [Scope selection](../../.github/scripts/build-scope.sh) limits example-only changes to packaging, snippet checks and examples. Docs only need snippets. Specs and wiki changes skip Maven. [Published examples](../../.github/workflows/examples.yml) use the example reactor with its pinned versions.
+
+[Release](../../.github/workflows/release.yml) sets `VERIFIED_MAIN=true` only when [verified-main.sh](../../.github/scripts/verified-main.sh) finds a successful push build on main for the tagged SHA with successful JDK 25 verification. [Makefile](../../Makefile) then omits lint, SpotBugs, Revapi and JaCoCo. Dry runs and missing evidence keep all checks. Every release runs the tests.
+
+[Makefile](../../Makefile) caps Surefire at one fork per reactor thread and Netty at two event-loop threads in CI. Deployment removes Maven reactor parallelism.
 
 `e2e`, `conformance`, `reports` are profile modules in root `pom.xml` — not in the default module list. The `tests` profile that adds them is activated by the absence of `skipTestModules`, so a `-P` flag no longer drops them.
 

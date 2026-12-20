@@ -1,9 +1,9 @@
 ---
 title: Overview
 tags: [concept, architecture]
-sources: [pom.xml, Makefile, renovate.json5, .mvn/wrapper/maven-wrapper.properties, .github/workflows/release.yml, tachyon-core/pom.xml, integrations/pom.xml, extensions/pom.xml, tachyon-core/src/main/java/dev/tachyonmcp/core/server/TachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/ServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java]
-updated: 2026-11-11
-commit: 71d4fdb7
+sources: [pom.xml, Makefile, .github/workflows/build.yml, renovate.json5, .mvn/wrapper/maven-wrapper.properties, .github/workflows/release.yml, tachyon-core/pom.xml, integrations/pom.xml, extensions/pom.xml, tachyon-core/src/main/java/dev/tachyonmcp/core/server/TachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/ServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java]
+updated: 2026-12-20
+commit: 70269ace
 ---
 
 # 🛰️ Overview
@@ -12,7 +12,7 @@ Tachyon = MCP **server** library. Netty Streamable-HTTP transport, JSON-RPC, vir
 
 ## 📦 Modules
 
-Root `pom.xml` version `1.0.1-SNAPSHOT`. Java `21` (`pom.xml`), Kotlin `2.2.21` (`pom.xml`), Jackson **3** (`pom.xml`, package `tools.jackson.*`), Netty `4.2+` (`pom.xml`).
+Root `pom.xml` version `1.2.0-SNAPSHOT`. Java `21` (`pom.xml`), Kotlin `2.2.21` (`pom.xml`), Jackson **3** (`pom.xml`, package `tools.jackson.*`), Netty `4.2+` (`pom.xml`).
 
 ```mermaid
 graph TD
@@ -73,9 +73,9 @@ Two-phase: `build()` constructs server + runs registrations, **no socket**; `sta
 
 ## 🔧 Build commands
 
-`Makefile` targets: `build` (mvn verify), `test`, `lint`, `format`, `ci` = one reactor for clean + lint + build + revapi (JMH runs separately through `make jmh`), `ci-lite` (same without report plugins), `conformance`, `examples`, `mcp-inspector`. CI runs `make ci` on JDK 21 and `make ci-lite` on the compatibility JDKs (`.github/workflows/build.yml`). Details [[testing]].
+The [Build workflow](../.github/workflows/build.yml) uses [Makefile](../Makefile) targets `ci` on JDK 25, `ci-install` on JDK 21 and `ci-lite` on JDK 27. See [[testing]] for artifact reuse and verification.
 
-Release (`.github/workflows/release.yml`) sets the version with `versions:set -DprocessAllModules=true`, then `make deploy` (= `clean deploy -P release,lint -Drevapi.skip=false` plus the shared `MAVEN_TEST_ARGS` thread caps) — so API compatibility is enforced on the artifact that ships, the enforcer bans SNAPSHOT deps, and `cyclonedx-maven-plugin` attaches an aggregate SBOM (`target/bom.json`). Upload to Central is opt-in: without `PUBLISH=true` the Makefile passes `-DskipPublishing=true`, which is what `workflow_dispatch` with `dry_run: true` does — full build, tests, GPG signing and SBOM, nothing published. Details [[testing]].
+The [Release workflow](../.github/workflows/release.yml) sets the version with `versions:set -DprocessAllModules=true` before `make deploy`. Only `PUBLISH=true` enables Central submission. Dry runs build, test and sign with `-DskipPublishing=true`. See [[testing]] for the main build prerequisite.
 
 The release profile's Central `excludeArtifacts` omits `e2e`, `conformance`, and `reports` from published artifacts (`pom.xml`). Their POMs also skip Maven install and deploy, but `central-publishing-maven-plugin` ignores `maven.deploy.skip` (1.0.0 shipped all three), so `excludeArtifacts` is the real switch.
 

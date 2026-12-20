@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     environment:
       name: release
     steps:
@@ -74,17 +75,31 @@ jobs:
           git fetch --force --tags origin
           git checkout "refs/tags/${TAG_NAME}"
 
+      - name: Check main verification for the tagged commit
+        if: ${{ !inputs.dry_run }}
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if bash .github/scripts/verified-main.sh; then
+            echo "main=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No verified main build found. Running all checks."
+          fi
+
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
           server-id: central
           server-username: MAVEN_CENTRAL_USERNAME
           server-password: MAVEN_CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
+          cache: maven
+          cache-path: ~/.m2/repository
+          cache-read-only: true
 
       # processAllModules reaches tachyon-bom, which has no parent by design.
       - name: Set release version in workspace
@@ -117,6 +132,7 @@ jobs:
             source_date="$(git log -1 --format=%cI "refs/tags/${TAG_NAME}")"
           fi
           make deploy \
+            VERIFIED_MAIN="${{ steps.verified.outputs.main }}" \
             PUBLISH="${PUBLISH}" \
             MAVEN_DEPLOY_ARGS="-Dproject.build.outputTimestamp=${source_date}"
 
