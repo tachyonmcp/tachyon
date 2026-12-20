@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
 public abstract class AbstractServerConformanceTest {
 
     /** The pinned upstream {@code main} commit. */
-    protected static final String LATEST_MAIN_SHA = "96a6f9478b7f2e125cf0360a213383cf57533893";
+    protected static final String LATEST_MAIN_SHA = "42652fa94e5797dab97380c765564ecb2d4ccbbe";
 
     private static final Logger log = LoggerFactory.getLogger(AbstractServerConformanceTest.class);
     private final ConformanceRunner runner;
@@ -52,8 +52,8 @@ public abstract class AbstractServerConformanceTest {
      * @param ref the upstream conformance release ({@code 0.2.0-alpha.12}) or git commit/branch
      * @param specVersion the {@code --spec-version} of the run, or {@code null} for upstream's bare
      *     {@code --suite all}, which alone reaches the {@code extension} scenarios. A bare run also replays
-     *     the timeline scenarios at upstream's default wire; the spec-version suites judge those, so it
-     *     judges only the extension scenarios
+     *     the timeline scenarios of upstream's latest release and leaves out the rest; the spec-version
+     *     suites judge those, so it judges only the extension scenarios
      * @param stateful whether the server keeps sessions
      */
     protected AbstractServerConformanceTest(
@@ -124,8 +124,8 @@ public abstract class AbstractServerConformanceTest {
                 judged.size());
 
         var coverage = dynamicTest(
-                "every listed scenario ran",
-                () -> assertThat(results.keySet()).as("executed scenarios").containsAll(listed.keySet()));
+                "every judged scenario ran",
+                () -> assertThat(results.keySet()).as("executed scenarios").containsAll(judged));
         var verdicts = judged.stream()
                 .map(name -> dynamicTest(name, () -> verdict(name, results.get(name), baseline, outputDir)));
         return Stream.concat(Stream.of(coverage), verdicts);
