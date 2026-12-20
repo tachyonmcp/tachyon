@@ -2,7 +2,7 @@
 title: Testing
 tags: [module, testing, e2e, conformance]
 sources: [pom.xml, e2e/src/test/, conformance/, Makefile, .github/scripts/verified-main.sh, .github/scripts/build-scope.sh, .github/workflows/examples.yml, reports/pom.xml, tachyon-core/src/test/, .github/workflows/build.yml, .github/workflows/release.yml]
-updated: 2026-12-20
+updated: 2026-12-21
 commit: 70269ace
 ---
 
@@ -64,21 +64,21 @@ Pattern: abstract contract in root, one subclass per protocol package → same b
 | Class | Upstream ref | Run | Judges | Server |
 |---|---|---|---|---|
 | `v2025_11_25.ServerConformanceTest` | npm `0.1.16` | `--suite all --spec-version 2025-11-25` | all 32 | own, stateful |
-| `v2026_07_28.ServerConformanceTest` | npm `0.2.0-alpha.12` | `--suite all --spec-version 2026-07-28` | all 40 | own, stateless |
+| `v2026_07_28.ServerConformanceTest` | npm `0.2.0` | `--suite all --spec-version 2026-07-28` | all 40 | own, stateless |
 | `v2026_07_28.ExtensionConformanceTest` | upstream `main` SHA | bare `--suite all` | the 13 `[extension]` scenarios | `ExtensionConformanceServer`, stateful |
-| `v2027_03_30.ServerConformanceTest` | upstream `main` SHA | `--spec-version 2027-03-30` | — `@Disabled`: upstream rejects the version | reuses 2026 |
+| `v2027_03_30.ServerConformanceTest` | upstream `main` SHA | `--spec-version draft` | all 40 | reuses 2026 |
 
 - One `npx … server --suite all` per class, run against one long-lived server, then one `list`. This is the TypeScript/Python SDK pattern (Python CI: legs `all@2025-11-25`, `all@2026-07-28`, bare `all`). `AbstractServerConformanceTest#serverConformance` parses the `=== SUMMARY ===` lines and emits DynamicTests:
-  - `every listed scenario ran`: executed ⊇ `list --server [--spec-version v]`.
+  - `every judged scenario ran`: executed ⊇ judged (all of `list --server --spec-version v`, or only `[extension]` for the bare run).
   - Then one test per judged scenario: failed and not in the baseline → fail, with check details from `server-<scenario>-<ts>/checks.json` (`ConformanceReportWriter#failedChecks`); failed and in the baseline → abort; passes but in the baseline → fail (stale entry).
-- The bare run is the only one that reaches the `[extension]` scenarios: `--spec-version` drops them, and upstream runs them on the 2026-07-28 wire. It also replays the timeline scenarios at upstream's default wire (non-draft → 2025-11-25). The spec-version runs already judge those, and they share the baseline file, so the bare run judges only the extension ones.
-- [ExtensionConformanceServer](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ExtensionConformanceServer.java) extends the 2026 [ConformanceServer#builder](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ConformanceServer.java) with `TasksExtension` (an in-memory connector), `SkillsExtension` (classpath `skills/greeting`), and the task fixtures upstream names (`greet`, `slow_compute`, `failing_job`, `protocol_error_job`, `confirm_delete`, `multi_input`, `test_tool_with_task`). It stays separate: REQUIRED-task tools in the 2026 server's `tools/list` break `http-header-validation`, which probes a listed tool. Stateful, so the bare run's 2025-wire replays get sessions; the 2026 wire has none either way (`McpProtocol#supportsSessions`).
+- The bare run is the only one that reaches the `[extension]` scenarios: `--spec-version` drops them, and upstream runs them on the 2026-07-28 wire. It also replays the timeline scenarios of the latest release (2026-07-28) and leaves out the 2025-11-25-only ones, which `list` still names. The spec-version runs already judge those, and they share the baseline file, so the bare run judges only the extension ones.
+- [ExtensionConformanceServer](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ExtensionConformanceServer.java) extends the 2026 [ConformanceServer#builder](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ConformanceServer.java) with `TasksExtension` (an in-memory connector), `SkillsExtension` (classpath `skills/greeting`), and the task fixtures upstream names (`greet`, `slow_compute`, `failing_job`, `protocol_error_job`, `confirm_delete`, `multi_input`, `test_tool_with_task`). It stays separate: REQUIRED-task tools in the 2026 server's `tools/list` break `http-header-validation`, which probes a listed tool. Built stateful, but the 2026 wire has no sessions either way (`McpProtocol#supportsSessions`).
 - `conformance/conformance-baseline-<suite>.yml` holds known failures by scenario name. The 2026 file baselines 3 Tachyon gaps, one row each in [[findings]].
 - The ref is a literal in each test class, so runs are deterministic from the IDE and in CI. `ConformanceRunner#packageSpec`: a version → npm `@modelcontextprotocol/conformance@<v>`; anything else (SHA, branch) → `github:modelcontextprotocol/conformance#<ref>`, which npx clones and builds via `prepare`.
 - Each npx call has a 2 min deadline (`ConformanceRunner#exec` kills the process tree and throws), under the 5 min `@Timeout` on `serverConformance`. A cold git install plus the suite took about 1 min on CI.
 - The suite name is derived from the package (`v2026_07_28` → `2026-07-28`).
 - `list` failing or listing nothing fails the test, so the suite can't pass on zero tests (`ConformanceRunner#listScenarios`).
-- No upstream branch knows `2027-03-30`. `main` still has `DRAFT_PROTOCOL_VERSION = '2026-07-28'`.
+- No upstream branch knows `2027-03-30`, so the suite runs upstream's `draft`. `main` still has `DRAFT_PROTOCOL_VERSION = '2026-07-28'`, so it repeats the 2026-07-28 run until a draft-only scenario lands.
 - Upstream has no resource-server auth scenarios: `authorization` tests an AS, and `auth/*` scenarios target clients. The TS SDK's `authTestServer.ts` is manual only.
 
 ## 🏷️ Declarative result coverage

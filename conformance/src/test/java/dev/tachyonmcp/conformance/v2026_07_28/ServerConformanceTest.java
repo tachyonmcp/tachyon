@@ -9,6 +9,6 @@ import dev.tachyonmcp.conformance.AbstractServerConformanceTest;
 class ServerConformanceTest extends AbstractServerConformanceTest {
 
     ServerConformanceTest() {
-        super(new ConformanceServer(), "0.2.0-alpha.12", "2026-07-28", false);
+        super(new ConformanceServer(), "0.2.0", "2026-07-28", false);
     }
 }
