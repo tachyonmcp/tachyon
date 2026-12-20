@@ -29,6 +29,11 @@ which is also how `release.yml`'s `dry_run` input rehearses a release. CI (`CI=t
 `-Dsurefire.forkCount=1` and `-Dio.netty.eventLoopThreads=2` for every target -- runners run out of
 threads otherwise.
 
+The release workflow reuses lint, SpotBugs, Revapi and coverage only after a successful
+`main` push build ran JDK 25 verification on the tagged commit. A missing, skipped or
+unreadable result triggers full verification, as does a dry run. Every release runs
+tests, generates documentation and the SBOM, and signs the artifacts.
+
 `e2e`, `conformance` and `reports` are built by the default-active `tests` profile; pass `-DskipTestModules` to leave them out.
 
 Conformance runs one `ServerConformanceTest` per spec version (`conformance/.../v2025_11_25`, `v2026_07_28`, upcoming `v2027_03_30`), plus `v2026_07_28.ExtensionConformanceTest` for the extension scenarios. Each class runs upstream's whole suite in one `npx` process, and pins its upstream ref as a literal: an npm release (`0.2.0-alpha.12`) or a git commit/branch of [modelcontextprotocol/conformance](https://github.com/modelcontextprotocol/conformance). To move a suite, edit that literal. Known failures live in `conformance/conformance-baseline-<version>.yml`.

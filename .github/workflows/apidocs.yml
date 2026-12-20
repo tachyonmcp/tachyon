@@ -7,6 +7,14 @@ name: API Docs
 on:
   push:
     branches: [main]
+    paths:
+      - '**/src/main/**'
+      - '**/pom.xml'
+      - '!examples/**'
+      - '.mvn/**'
+      - 'Makefile'
+      - 'mvnw'
+      - '.github/workflows/apidocs.yml'
   release:
     types: [published]
   workflow_dispatch:
@@ -35,6 +43,8 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: temurin
           cache: maven
+          cache-path: ~/.m2/repository
+          cache-read-only: true
 
       - name: Generate aggregated Javadoc
         run: make apidocs

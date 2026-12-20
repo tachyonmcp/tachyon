@@ -1,4 +1,4 @@
-.PHONY: all ci ci-lite build test lint package install-server conformance apidocs e2e clean format help mcp-inspector examples examples-snapshot jmh deploy claude-sbx docs-check docs-sync
+.PHONY: all ci ci-lite ci-install build test lint package install-server conformance apidocs e2e clean format help mcp-inspector examples examples-snapshot jmh deploy claude-sbx docs-check docs-sync
 
 .DEFAULT_GOAL := help
 
@@ -33,10 +33,12 @@ ci: ## CI pipeline: one reactor for clean + lint + build + revapi
 	@python3 .github/scripts/check-poms.py
 	@./mvnw clean verify -Plint -Drevapi.skip=false $(MAVEN_TEST_ARGS) $(MAVEN_ARGS)
 
-ci-lite: ## Same build without the report/analysis plugins (non-primary JDKs)
+ci-lite: CI_PHASE = verify ## Verify without reports on compatibility JDKs
+ci-install: CI_PHASE = install ## Verify and install without reports for downstream jobs
+ci-lite ci-install:
 	@echo " 🏗️  Building (lite)..."
 	@./mvnw -version
-	@./mvnw clean verify $(MAVEN_TEST_ARGS) $(SKIP_REPORT_ARGS) $(MAVEN_ARGS)
+	@./mvnw clean $(CI_PHASE) $(MAVEN_TEST_ARGS) $(SKIP_REPORT_ARGS) $(MAVEN_ARGS)
 
 build: ## Compile, test, verify (mvn verify)
 	@echo " 🏗️ Building..."
@@ -64,11 +66,16 @@ install-server: ## Build with tests and install to local Maven repo
 package: ## Install artifacts to local Maven repo (skip tests)
 	@echo "📦 Packaging and installing to local repository..."
 	@rm -rf ~/.m2/repository/dev/tachyonmcp/*/*-SNAPSHOT
-	@./mvnw install -b turbo -DskipTests $(SKIP_REPORT_ARGS) $(MAVEN_ARGS)
+	@./mvnw install -b turbo -T1C -DskipTestModules -DskipTests $(SKIP_REPORT_ARGS) $(MAVEN_ARGS)
+
+DEPLOY_CHECKS := -P release,lint -Drevapi.skip=false
+ifeq ($(VERIFIED_MAIN),true)
+DEPLOY_CHECKS := -P release -Dspotbugs.skip=true -Djacoco.skip=true
+endif
 
 deploy: ## Build, test and sign release artifacts; publishes to Maven Central only with PUBLISH=true
 	@echo " 🚀  Deploying (publish to Central: $(if $(PUBLISH_ARGS),NO - dry run,YES))..."
-	@./mvnw -P release,lint clean deploy -Drevapi.skip=false \
+	@./mvnw $(DEPLOY_CHECKS) clean deploy \
 		$(filter-out -T%,$(MAVEN_TEST_ARGS)) $(PUBLISH_ARGS) $(MAVEN_DEPLOY_ARGS) $(MAVEN_ARGS)
 	@echo " ✅  Done!"
 
