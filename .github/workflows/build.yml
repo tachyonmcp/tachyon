@@ -35,7 +35,7 @@ jobs:
             distribution: temurin
             command: ci
             primary: true # Primary JDK: lint, coverage, revapi, SpotBugs, javadoc and reports.
-          - version: 27
+          - version: 28-ea
             distribution: zulu
             command: ci-lite
             primary: false # Compatibility JDKs: compile + test only
