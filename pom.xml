@@ -9,7 +9,7 @@
 
     <groupId>dev.tachyonmcp</groupId>
     <artifactId>root</artifactId>
-    <version>1.1.1-SNAPSHOT</version>
+    <version>1.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Tachyon MCP</name>
@@ -72,7 +72,7 @@
         <java.version>21</java.version>
         <kotlin.version>2.2.21</kotlin.version>
         <kotlin-language.version>2.2</kotlin-language.version>
-        <api.oldVersion>1.1.0</api.oldVersion>
+        <api.oldVersion>1.1.1</api.oldVersion>
         <!-- Bound to verify in the modules that declare revapi; needs the baseline from Central, so opt in with -Drevapi.skip=false -->
         <revapi.skip>true</revapi.skip>
 
