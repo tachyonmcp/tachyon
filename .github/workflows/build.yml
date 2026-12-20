@@ -39,7 +39,7 @@ jobs:
       - name: Restore snips
         if: steps.scope.outputs.full == 'true' || steps.scope.outputs.docs == 'true'
         id: snips
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cargo/bin/snips
           key: snips-${{ runner.os }}-${{ runner.arch }}-${{ env.SNIPS_VERSION }}
@@ -81,7 +81,7 @@ jobs:
 
       # setup-java only tries exact matches. Seed a new POM hash from the previous build.
       - &fallback
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.java.outputs.cache-hit != 'true' && steps.java.outputs.cache-primary-key != ''
         with:
           path: ~/.m2/repository
