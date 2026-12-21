@@ -242,7 +242,9 @@ class SkillsExtensionE2eTest {
                       {"uri":"skill://pdf-processing/scripts","name":"scripts","mimeType":"inode/directory"},
                       {"uri":"skill://pdf-processing/templates","name":"templates","mimeType":"inode/directory"}
                     ],
-                    "resultType":"complete"
+                    "resultType":"complete",
+                    "ttlMs":0,
+                    "cacheScope":"public"
                   }
                 }
                 """);
@@ -251,7 +253,9 @@ class SkillsExtensionE2eTest {
 
     @Test
     void classpathSkillDirectoryListsNestedChildren() throws Exception {
-        try (final var server = startServer(skills -> skills.registry(classpathSkillsRegistry));
+        try (final var server = startServer(skills -> skills.registry(classpathSkillsRegistry)
+                        .cacheTtlMs(60_000)
+                        .cacheScope("private"));
                 final var client = createClient(server.port())) {
             // language=JSON
             var nestedDirectory = client.sendRpc("""
@@ -266,7 +270,9 @@ class SkillsExtensionE2eTest {
                     "resources":[
                       {"uri":"skill://pdf-processing/scripts/extract.py","name":"extract.py","mimeType":"text/x-python"}
                     ],
-                    "resultType":"complete"
+                    "resultType":"complete",
+                    "ttlMs":60000,
+                    "cacheScope":"private"
                   }
                 }
                 """);
@@ -676,7 +682,9 @@ class SkillsExtensionE2eTest {
                       {"uri":"skill://acme","name":"acme","mimeType":"inode/directory"},
                       {"uri":"skill://team","name":"team","mimeType":"inode/directory"}
                     ],
-                    "resultType":"complete"
+                    "resultType":"complete",
+                    "ttlMs":0,
+                    "cacheScope":"public"
                   }
                 }
                 """);
@@ -693,7 +701,9 @@ class SkillsExtensionE2eTest {
                     "resources":[
                       {"uri":"skill://team/git-workflow","name":"git-workflow","mimeType":"inode/directory"}
                     ],
-                    "resultType":"complete"
+                    "resultType":"complete",
+                    "ttlMs":0,
+                    "cacheScope":"public"
                   }
                 }
                 """);
