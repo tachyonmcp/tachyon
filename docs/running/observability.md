@@ -29,7 +29,7 @@ In the quickstart `pom.xml`, import the OpenTelemetry BOM next to `tachyon-bom`:
 <dependency>
     <groupId>io.opentelemetry</groupId>
     <artifactId>opentelemetry-bom</artifactId>
-    <version>1.65.0</version>
+    <version>1.69.1</version>
     <type>pom</type>
     <scope>import</scope>
 </dependency>
@@ -62,7 +62,7 @@ In the quickstart `build.gradle.kts`, extend `dependencies`:
 ```kotlin
 dependencies {
     implementation(platform("dev.tachyonmcp:tachyon-bom:${tachyon.version}"))
-    implementation(platform("io.opentelemetry:opentelemetry-bom:1.65.0"))
+    implementation(platform("io.opentelemetry:opentelemetry-bom:1.69.1"))
     implementation("dev.tachyonmcp:tachyon-core")
     implementation("dev.tachyonmcp:tachyon-opentelemetry")
     implementation("io.opentelemetry:opentelemetry-sdk")

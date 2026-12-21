@@ -78,12 +78,13 @@
 
         <!-- Dependencies -->
         <assertj.version>3.27.7</assertj.version>
-        <awaitility.version>4.4.0</awaitility.version>
+        <awaitility.version>4.4.1</awaitility.version>
         <finchly.version>0.2.0</finchly.version>
+        <guava.version>33.8.0-android</guava.version>
         <immutables.version>2.12.3</immutables.version>
-        <jackson.version>3.3.0</jackson.version>
-        <jackson2.version>2.23.0</jackson2.version>
-        <java-mcp-sdk.version>2.2.0</java-mcp-sdk.version>
+        <jackson.version>3.3.1</jackson.version>
+        <jackson2.version>2.23.1</jackson2.version>
+        <java-mcp-sdk.version>2.2.1</java-mcp-sdk.version>
         <jmh.version>1.37</jmh.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <json-unit.version>6.4.1</json-unit.version>
@@ -91,15 +92,19 @@
         <junit.pioneer.version>2.3.0</junit.pioneer.version>
         <junit.platform.version>1.12.2</junit.platform.version>
         <junit.version>6.1.3</junit.version>
-        <kotest.version>6.2.7</kotest.version>
+        <kotest.version>6.3.0</kotest.version>
         <kt-schema.version>0.10.0</kt-schema.version>
-        <langchain4j.version>1.24.1</langchain4j.version>
-        <micrometer.version>1.18.0</micrometer.version>
+        <langchain4j.version>1.25.0</langchain4j.version>
+        <micrometer.version>1.18.1</micrometer.version>
+        <mcp-java.version>1.0.0</mcp-java.version>
         <mockito.version>5.25.0</mockito.version>
         <netty.version>4.2.22.Final</netty.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
+        <opentelemetry-semconv.version>1.44.0-alpha</opentelemetry-semconv.version>
         <slf4j.version>2.0.20</slf4j.version>
         <snakeyaml.version>2.7</snakeyaml.version>
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
         <temporal.version>1.42.0</temporal.version>
 
         <!-- Plugins -->
@@ -114,7 +119,7 @@
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
         <palantir-java-format.version>2.98.0</palantir-java-format.version>
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
@@ -124,7 +129,7 @@
         <ktlint.version>1.5.0</ktlint.version>
         <spotbugs.version>4.10.5</spotbugs.version>
         <findsecbugs-plugin.version>1.14.0</findsecbugs-plugin.version>
-        <dokka-maven-plugin.version>2.3.0</dokka-maven-plugin.version>
+        <dokka-maven-plugin.version>2.3.1</dokka-maven-plugin.version>
 
         <!-- Test configuration -->
         <surefire.forkCount>1C</surefire.forkCount>

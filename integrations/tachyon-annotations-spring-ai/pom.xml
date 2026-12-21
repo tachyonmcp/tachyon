@@ -21,7 +21,6 @@
 
     <properties>
         <automatic.module.name>dev.tachyonmcp.annotations.spring.ai</automatic.module.name>
-        <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
     <dependencies>

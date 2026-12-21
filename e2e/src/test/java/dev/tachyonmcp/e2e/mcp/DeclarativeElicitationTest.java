@@ -69,7 +69,9 @@ class DeclarativeElicitationTest {
                     assertThat(tool.inputSchema()).isEqualTo(Map.of("type", "object", "properties", Map.of()));
                 });
 
-                final var result = client.callTool(new McpSchema.CallToolRequest("choose-city", Map.of()));
+                final var result = client.callTool(McpSchema.CallToolRequest.builder("choose-city")
+                        .arguments(Map.of())
+                        .build());
                 assertThat(requests)
                         .singleElement()
                         .isEqualTo(new McpSchema.ElicitFormRequest(
@@ -88,7 +90,8 @@ class DeclarativeElicitationTest {
                             case DECLINE -> "City selection declined";
                             case CANCEL -> "City selection cancelled";
                         };
-                assertThat(result.content()).containsExactly(new McpSchema.TextContent(expected));
+                assertThat(result.content())
+                        .containsExactly(McpSchema.TextContent.builder(expected).build());
                 assertThat(result.isError())
                         .isEqualTo(action == McpSchema.ElicitResult.Action.ACCEPT ? null : Boolean.TRUE);
                 assertThat(result.structuredContent()).isNull();

@@ -98,11 +98,6 @@ public class McpOpenTelemetryListener implements ObservationListener {
     private static final ContextKey<OperationInfo> CURRENT_OPERATION = ContextKey.named("tachyon-operation");
     private static final TextMapGetter<OperationInfo> TRACE_CONTEXT_GETTER = new TextMapGetter<>() {
         @Override
-        public Iterable<String> keys(OperationInfo carrier) {
-            return List.of("traceparent");
-        }
-
-        @Override
         public @Nullable String get(@Nullable OperationInfo carrier, String key) {
             return carrier != null && "traceparent".equalsIgnoreCase(key) ? carrier.traceparent() : null;
         }
