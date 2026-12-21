@@ -178,7 +178,15 @@ public final class SkillsExtension implements ConfigurableExtension<SkillsExtens
         if (children == null) {
             return ServerErrors.invalidParams("Unknown skill directory: " + uri);
         }
-        return Map.of("resources", toResourceEntries(uri, children), "resultType", "complete");
+        return Map.of(
+                "resources",
+                toResourceEntries(uri, children),
+                "resultType",
+                "complete",
+                "ttlMs",
+                cacheTtlMs,
+                "cacheScope",
+                cacheScope);
     }
 
     /** Returns the immediate children of {@code dirPath}, or {@code null} when it names no known directory. */
