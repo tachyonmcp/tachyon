@@ -42,9 +42,14 @@ internal class ResourceDescriptorAttributesTest {
     }
 
     @Test
-    fun `extensionId is not a flat resource attribute, only settable via the descriptor scope`() {
-        val descriptor = resourceDescriptor("greeting", "res://greeting") { extensionId = "ext" }
+    fun `descriptor scope carries extension and required scopes`() {
+        val descriptor =
+            resourceDescriptor("greeting", "res://greeting") {
+                extensionId = "ext"
+                requiredScopes = listOf("files:read", "audit", "files:read")
+            }
 
         descriptor.extensionId() shouldBe "ext"
+        descriptor.requiredScopes().toList() shouldBe listOf("files:read", "audit")
     }
 }

@@ -4,6 +4,7 @@ package dev.tachyonmcp.core.transport.netty.sse;
 import static dev.tachyonmcp.core.transport.netty.sse.SseManager.SSE_RETRY_DELAY_MS;
 
 import dev.tachyonmcp.api.annotations.InternalApi;
+import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import dev.tachyonmcp.core.server.OutboundSseStream;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
@@ -27,7 +28,6 @@ import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -91,7 +91,13 @@ public final class PostSseStream implements OutboundSseStream {
     private final String streamKey;
     private final Duration heartbeatInterval;
     private final Clock clock;
-    private final @Nullable Instant expiresAt;
+    private final SecurityContext caller;
+
+    @Override
+    public SecurityContext caller() {
+        return caller;
+    }
+
     private volatile @Nullable Runnable gracefulExpiry;
     private @Nullable SseExpiry expiry;
 
@@ -128,9 +134,7 @@ public final class PostSseStream implements OutboundSseStream {
     private final ChannelFutureListener writeFailureListener = this::closeOnWriteFailure;
 
     /**
-     * @param expiresAt when the credentials of the request this stream answers expire, after which the
-     *     stream is closed; {@code null} if they do not. Passed by the transport that took the caller,
-     *     since a connection-scoped context cannot say whose request this is.
+     * @param caller credentials of the request that opened this stream
      */
     public PostSseStream(
             Channel channel,
@@ -139,13 +143,13 @@ public final class PostSseStream implements OutboundSseStream {
             Duration heartbeatInterval,
             int maxPendingBytes,
             Clock clock,
-            @Nullable Instant expiresAt) {
+            SecurityContext caller) {
         this.channel = channel;
         this.cors = cors;
         this.heartbeatInterval = heartbeatInterval;
         this.maxPendingBytes = maxPendingBytes;
         this.clock = clock;
-        this.expiresAt = expiresAt;
+        this.caller = caller;
         // Offers never wait, so with buffering off they fall back to the channel's own writability
         // limit: a burst of notifications to a healthy subscriber must not disconnect it.
         this.maxOfferedBytes =
@@ -522,7 +526,7 @@ public final class PostSseStream implements OutboundSseStream {
         HttpHelpers.setSseStreamHeaders(response, cors);
         writes.add(channel.write(response).addListener(writeFailureListener));
         SseHeartbeat.enable(channel, heartbeatInterval);
-        expiry = SseExpiry.arm(channel, clock, expiresAt, this::expire);
+        expiry = SseExpiry.arm(channel, clock, caller.expiresAt(), this::expire);
         if (queued.isEmpty()) {
             // Priming event: gives the client a Last-Event-ID baseline for reconnection (SEP-1699).
             // Carries this stream's key so a resume from the priming id replays only this stream.

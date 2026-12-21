@@ -54,4 +54,13 @@ public @interface McpPrompt {
      * @return Prompt role, default value is {@link Role#USER}
      */
     Role role() default Role.USER;
+
+    /**
+     * OAuth scopes a caller must hold, all of them, to get this prompt. A caller without them is
+     * answered {@code 403 Forbidden} before the method runs; the prompt stays listed. See {@code
+     * PromptDescriptor#requiredScopes()}; the server must authenticate, or registering the prompt fails.
+     *
+     * @return the required scopes, or none
+     */
+    String[] requiredScopes() default {};
 }

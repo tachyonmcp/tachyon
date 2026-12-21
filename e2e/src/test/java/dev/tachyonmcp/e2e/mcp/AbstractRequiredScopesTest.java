@@ -7,6 +7,9 @@ import static dev.tachyonmcp.e2e.mcp.TestBearerTokens.METADATA_URL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import dev.tachyonmcp.api.server.domain.TextResourceContents;
+import dev.tachyonmcp.api.server.features.prompts.PromptDescriptor;
+import dev.tachyonmcp.api.server.features.prompts.PromptResult;
 import dev.tachyonmcp.api.server.features.tools.ToolResult;
 import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.server.TachyonServer;
@@ -224,6 +227,36 @@ public abstract class AbstractRequiredScopesTest<C extends McpClient> extends Ab
                                 (ctx, request) -> ToolResult.empty()))
                         .build())
                 .withMessageContaining("Tool 'write' declares required scopes [tools:call]");
+    }
+
+    @Test
+    void aPromptResourceOrTemplateThatRequiresScopesCannotBeRegisteredOnAServerThatDoesNotAuthenticate() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> TachyonServer.builder()
+                        .withPrompts(prompts -> prompts.register(
+                                PromptDescriptor.builder()
+                                        .name("scoped")
+                                        .requiredScopes("files:read")
+                                        .build(),
+                                (ctx, request) -> PromptResult.messages(List.of())))
+                        .build())
+                .withMessageContaining("Prompt 'scoped' declares required scopes [files:read]");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> TachyonServer.builder()
+                        .withResources(resources -> resources.register(
+                                d -> d.name("scoped").uri("notes://scoped").requiredScopes("files:read"),
+                                (ctx, request) -> TextResourceContents.of("notes://scoped", "x", "text/plain")))
+                        .build())
+                .withMessageContaining("Resource 'scoped' declares required scopes [files:read]");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> TachyonServer.builder()
+                        .withResources(resources -> resources.registerTemplate(
+                                d -> d.name("scoped")
+                                        .uriTemplate("scoped://{id}")
+                                        .requiredScopes("files:read"),
+                                (ctx, request) -> TextResourceContents.of(request.uri(), "x", "text/plain")))
+                        .build())
+                .withMessageContaining("Resource template 'scoped' declares required scopes [files:read]");
     }
 
     private HttpResponse<String> call(String tool, @Nullable String token, Map<String, String> extra) throws Exception {

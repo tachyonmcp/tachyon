@@ -2,10 +2,15 @@
 package dev.tachyonmcp.core.runtime;
 
 import dev.tachyonmcp.api.annotations.InternalApi;
+import dev.tachyonmcp.api.server.security.SecurityContext;
 
 /** A writable SSE connection to a client. */
 @InternalApi
 public interface SseConnection {
+    /** Credentials of the request that opened this stream. */
+    default SecurityContext caller() {
+        return SecurityContext.anonymous();
+    }
 
     /** Returns {@code true} if the underlying channel is writable. */
     boolean isWritable();

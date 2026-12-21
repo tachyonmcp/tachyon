@@ -103,6 +103,9 @@ public interface ServerEngine extends TachyonServer {
     /** Sends a notification to the given session. */
     void sendNotification(Session session, String method, Object params);
 
+    /** Checks a notification against the credentials of its destination stream. */
+    boolean mayDeliverNotification(Session session, SecurityContext caller, SessionEvent.NotificationEvent event);
+
     /** Sends a notification to the given session, optionally via a bound outbound SSE stream. */
     void sendNotification(Session session, String method, @Nullable Object params, @Nullable OutboundSseStream stream);
 

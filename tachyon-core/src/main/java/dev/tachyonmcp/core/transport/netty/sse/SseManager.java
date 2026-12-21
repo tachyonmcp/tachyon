@@ -2,9 +2,11 @@
 package dev.tachyonmcp.core.transport.netty.sse;
 
 import dev.tachyonmcp.api.annotations.InternalApi;
+import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.runtime.Session;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
+import dev.tachyonmcp.core.server.session.SessionEvent;
 import dev.tachyonmcp.core.transport.netty.ChannelHandlerUtils;
 import dev.tachyonmcp.core.transport.netty.http.CorsDecision;
 import dev.tachyonmcp.core.transport.netty.http.HttpHelpers;
@@ -18,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,15 +46,15 @@ public class SseManager {
     /**
      * Opens the 2025-11-25 {@code GET} stream of {@code session}.
      *
-     * @param expiresAt when the credentials of this request expire, after which the stream is closed;
-     *     {@code null} if they do not
+     * @param caller credentials of this GET, including on replay
      */
     public void openStream(
             ChannelHandlerContext ctx,
             Session session,
             @Nullable String lastEventId,
             CorsDecision cors,
-            @Nullable Instant expiresAt) {
+            SecurityContext caller) {
+        var expiresAt = caller.expiresAt();
         var cursor = ResumeCursor.parse(lastEventId);
         var network = server.config().network();
         var holder = new NettySseConnection[1];
@@ -67,7 +70,8 @@ public class SseManager {
                 },
                 cursor != null,
                 network.sseStallTimeout(),
-                network.maxPendingSseBytes());
+                network.maxPendingSseBytes(),
+                caller);
         holder[0] = connection;
         session.connection(connection);
         ChannelHandlerUtils.setSession(ctx, session);
@@ -79,7 +83,7 @@ public class SseManager {
             // Prime with the client's own cursor: a fresh id would move its Last-Event-ID past the
             // not-yet-replayed backlog (and drop the stream key) if this connection drops early.
             writeOpeningFrames(ctx, cors, connection, cursor.wireId(), expiresAt);
-            server.executor().execute(() -> replay(session.id(), cursor, connection));
+            server.executor().execute(() -> replay(session, cursor, connection));
         } else {
             session.resumingStreamKey(null);
             writeOpeningFrames(ctx, cors, connection, String.valueOf(server.nextEventId()), expiresAt);
@@ -125,12 +129,13 @@ public class SseManager {
         connection.prime(new SseEvent(primingId, "message", ""));
     }
 
-    private void replay(String sessionId, ResumeCursor cursor, NettySseConnection connection) {
+    private void replay(Session session, ResumeCursor cursor, NettySseConnection connection) {
         try {
-            connection.replay(missedEvents(sessionId, cursor));
+            connection.replay(missedEvents(
+                    session.id(), cursor, event -> server.mayDeliverNotification(session, connection.caller(), event)));
         } catch (RuntimeException e) {
             // Held live events can't be released without the backlog: let the client resume again.
-            logger.error("SSE replay failed for session={}", sessionId, e);
+            logger.error("SSE replay failed for session={}", session.id(), e);
             connection.close();
         }
     }
@@ -141,12 +146,14 @@ public class SseManager {
      * with that key. Events of other streams are never replayed (MCP Streamable HTTP: "the server
      * MUST NOT replay messages that would have been sent on a different stream").
      */
-    List<SseEvent> missedEvents(String sessionId, ResumeCursor cursor) {
+    List<SseEvent> missedEvents(
+            String sessionId, ResumeCursor cursor, Predicate<SessionEvent.NotificationEvent> permitted) {
         var missed = new ArrayList<SseEvent>();
         for (var event : server.replay(sessionId, -1)) {
             var sseId = event.sseEventId();
             if (sseId < 0 || sseId <= cursor.sseId()) continue;
             if (!Objects.equals(event.streamKey(), cursor.streamKey())) continue;
+            if (event instanceof SessionEvent.NotificationEvent notification && !permitted.test(notification)) continue;
             var sseEvent = ServerEngine.toSseEvent(event);
             if (sseEvent != null) missed.add(sseEvent);
         }

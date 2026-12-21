@@ -343,6 +343,8 @@ class TasksExtensionTest extends AbstractStatelessMcpE2eTest<McpClient> {
     }
 
     @Test
+    @DisplayName(
+            "[TASK-09] tools/list leaves out a required-task tool for a client without the tasks extension; a call by name is -32021")
     void toolsListHidesRequiredTaskToolsFromClientWithoutTasksExtension() throws Exception {
         var snapshot = TaskSnapshot.working("workflow-list", Instant.parse("2026-08-27T07:00:00Z"), 1);
         startTasksServer(new TestTaskConnector().publish(snapshot), "book", ToolResult.task(snapshot));

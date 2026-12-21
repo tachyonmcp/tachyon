@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors. */
 package dev.tachyonmcp.api.server.features.prompts;
 
+import dev.tachyonmcp.api.annotations.ExperimentalApi;
 import dev.tachyonmcp.api.json.JsonSchema;
 import dev.tachyonmcp.api.server.ServerFeature;
 import dev.tachyonmcp.api.server.domain.HasMeta;
@@ -8,6 +9,7 @@ import dev.tachyonmcp.api.server.domain.Icon;
 import dev.tachyonmcp.api.server.domain.PromptArgument;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.immutables.value.Value;
 import org.jspecify.annotations.Nullable;
 
@@ -60,6 +62,25 @@ public interface PromptDescriptor extends ServerFeature.Descriptor, HasMeta {
     List<Icon> icons();
 
     /**
+     * The OAuth scopes a caller must hold, every one of them, to get this prompt; empty when it
+     * needs none. Access by a caller without all of them is answered {@code 403 Forbidden} with a
+     * step-up challenge (see {@link dev.tachyonmcp.api.server.security.SecurityContext#scopes()}); the
+     * prompt stays listed. To hide it instead, refuse it in the server's access policy. This is
+     * server-side policy: it is not sent to clients in any other way. Names are compared exactly, and the
+     * declaration order is kept in the challenge. Each must be an RFC 6749 §3.3 scope-token (no space,
+     * quote or non-ASCII character), and the server must authenticate requests; registering the prompt
+     * fails otherwise.
+     *
+     * @return the required scopes, in declaration order and without repeats
+     */
+    @ExperimentalApi
+    @Override
+    @Value.Default
+    default Set<String> requiredScopes() {
+        return Set.of();
+    }
+
+    /**
      * Optional identifier of the extension that owns this prompt.
      *
      * @return the extension id
@@ -107,7 +128,8 @@ public interface PromptDescriptor extends ServerFeature.Descriptor, HasMeta {
             @Nullable String title,
             List<PromptArgument> arguments,
             @Nullable JsonSchema inputSchema) {
-        return DefaultPromptDescriptor.of(name, title, description, arguments, inputSchema, List.of(), null, null);
+        return DefaultPromptDescriptor.of(
+                name, title, description, arguments, inputSchema, List.of(), Set.of(), null, null);
     }
 
     /**
@@ -128,7 +150,8 @@ public interface PromptDescriptor extends ServerFeature.Descriptor, HasMeta {
             List<PromptArgument> arguments,
             @Nullable JsonSchema inputSchema,
             List<Icon> icons) {
-        return DefaultPromptDescriptor.of(name, title, description, arguments, inputSchema, icons, null, null);
+        return DefaultPromptDescriptor.of(
+                name, title, description, arguments, inputSchema, icons, Set.of(), null, null);
     }
 
     /**
@@ -139,7 +162,7 @@ public interface PromptDescriptor extends ServerFeature.Descriptor, HasMeta {
      * @return the prompt descriptor
      */
     static PromptDescriptor of(String name, String description) {
-        return DefaultPromptDescriptor.of(name, null, description, List.of(), null, List.of(), null, null);
+        return DefaultPromptDescriptor.of(name, null, description, List.of(), null, List.of(), Set.of(), null, null);
     }
 
     /** Builder for {@link PromptDescriptor}. */
@@ -218,6 +241,33 @@ public interface PromptDescriptor extends ServerFeature.Descriptor, HasMeta {
          * @return this builder
          */
         Builder icons(Iterable<? extends Icon> elements);
+
+        /**
+         * Sets the scopes a caller must hold, all of them, to get this prompt; see {@link
+         * PromptDescriptor#requiredScopes()}.
+         *
+         * @param requiredScopes the required scopes
+         * @return this builder
+         */
+        @ExperimentalApi
+        default Builder requiredScopes(Iterable<String> requiredScopes) {
+            if (requiredScopes.iterator().hasNext()) {
+                throw new UnsupportedOperationException("This builder does not support required scopes");
+            }
+            return this;
+        }
+
+        /**
+         * Sets the scopes a caller must hold, all of them, to get this prompt; see {@link
+         * PromptDescriptor#requiredScopes()}.
+         *
+         * @param requiredScopes the required scopes; none means it needs none
+         * @return this builder
+         */
+        @ExperimentalApi
+        default Builder requiredScopes(String... requiredScopes) {
+            return requiredScopes(List.of(requiredScopes));
+        }
 
         /**
          * Sets the optional identifier of the extension that owns this prompt.

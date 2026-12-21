@@ -2,8 +2,8 @@
 title: Request lifecycle
 tags: [concept, dispatch]
 sources: [tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/http/HttpPipeliningGate.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/ProtocolVersionHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/McpDispatcher.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/RpcMethodHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/McpInitializationHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/McpOperationHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/tools/ToolMethodHandlers.java, tachyon-api/src/main/java/dev/tachyonmcp/api/server/features/HandlerFutures.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/PeekedBody.java]
-updated: 2026-10-16
-commit: bb3f717c
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🔄 Request lifecycle
@@ -27,7 +27,7 @@ Verdict: event loop parses nothing heavy. Body hop → worker executor (VT) → 
 | 9 | `OperationTracker.execute` admission (refuse when closing) | VT | `McpDispatcher#dispatchRequestAsync` |
 | 10 | Observation start; permitted log level from `_meta`; route | VT | `McpDispatcher` |
 | 11 | `invokeHandlerAsync`: dup in-flight id ⇒ reject; `FutureTask` on executor; ThreadLocal dispatch ctx; `decode` then `handleAsync` | VT | `McpDispatcher`, `McpDispatcher#decodeAndHandleAsync` |
-| 12 | `ToolsCallHandler.handleAsync`: name length, lookup, extension gate, input schema, task gate, invoke user fn | VT | `ToolsCallHandler` |
+| 12 | `ToolsCallHandler.handleAsync`: name length, lookup, visibility, `RequiredScopes#check`, input schema, task gate, invoke user fn | VT | `ToolsCallHandler` |
 | 13 | Result → `mapResult` (task handoff / structured serialize / output schema) → `responseMapper.callToolResult` | VT | `ToolsCallHandler#mapResult` |
 | 14 | `handleSuccessOrError` → `DispatchResult.Response(bytes, sessionId, 200)` | VT | `McpDispatcher#handleSuccessOrError` |
 | 15 | `completePostRequest` on event loop: `Status` ⇒ plain HTTP; stream started ⇒ finalize on VT (append event log, write final SSE event, close); else JSON response | EL (+VT) | `McpOperationHandler`, `McpOperationHandler#finalizePostSseResponse` |

@@ -38,8 +38,8 @@ class DefaultCompletionRegistryTest {
         CompletionMethodHandlers.register(
                 handlers,
                 (DefaultCompletionRegistry) registry,
-                new DefaultPromptRegistry(FeatureConfig.builder().build()),
-                new DefaultResourceRegistry(server, ResourcesConfig.builder().build()));
+                new DefaultPromptRegistry(FeatureConfig.builder().build(), false, registry),
+                new DefaultResourceRegistry(server, ResourcesConfig.builder().build(), false, registry));
     }
 
     private static final JsonMapper JSON = new JsonMapper();

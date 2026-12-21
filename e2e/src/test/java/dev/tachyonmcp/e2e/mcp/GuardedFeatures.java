@@ -47,6 +47,7 @@ public final class GuardedFeatures implements BearerTokenVerifier {
     public static final String ADMIN = "admin-token";
     public static final String USER = "user-token";
     public static final String WRITER = "writer-token";
+    public static final String WRITER_DOWNGRADED = "writer-downgraded-token";
     public static final String PARTNER = "partner-token";
     public static final String STRANGER = "stranger-token";
 
@@ -71,6 +72,12 @@ public final class GuardedFeatures implements BearerTokenVerifier {
     public static final String ADMIN_TEMPLATE = "secret://{id}";
     public static final String ADMIN_PROMPT = "admin-prompt";
     public static final String PUBLIC_PROMPT = "public-prompt";
+
+    /** Listed for everyone, each requires {@code files:read}, like {@link #READ_FILES}. */
+    public static final String FILES_PROMPT = "files-prompt";
+
+    public static final String FILES_NOTES = "notes://files";
+    public static final String FILES_TEMPLATE = "files://{id}";
 
     /** The verified caller: who, and which client the token was issued to. */
     public record Caller(String name, @Nullable String clientId) implements Principal {
@@ -111,7 +118,14 @@ public final class GuardedFeatures implements BearerTokenVerifier {
                 }));
     }
 
+    private volatile Runnable beforePermit = () -> {};
+
+    public void beforePermit(Runnable action) {
+        beforePermit = action;
+    }
+
     private boolean permits(SecurityContext caller, ServerFeature.Descriptor feature) {
+        beforePermit.run();
         switch (sabotage) {
             case THROWS -> throw new IllegalStateException("policy bug");
             case REJECTS -> throw AuthenticationException.bearerInvalidToken("revoked while serving");
@@ -134,6 +148,7 @@ public final class GuardedFeatures implements BearerTokenVerifier {
             case USER -> valid(new Caller("user", null), Set.of());
             // The token grants files:write; this application's hierarchy says it implies files:read.
             case WRITER -> valid(new Caller("writer", null), Set.of("files:write", "files:read"));
+            case WRITER_DOWNGRADED -> valid(new Caller("writer", null), Set.of());
             case PARTNER -> valid(new Caller("partner", ALLOWED_CLIENT), Set.of());
             case STRANGER -> valid(new Caller("stranger", "https://elsewhere.example.test/client.json"), Set.of());
             default -> throw AuthenticationException.bearerInvalidToken("Unknown token");
@@ -157,6 +172,20 @@ public final class GuardedFeatures implements BearerTokenVerifier {
                 .register(
                         d -> d.name("public-later").uri("notes://later-public"),
                         (ctx, request) -> TextResourceContents.of("notes://later-public", "public", "text/plain"));
+    }
+
+    public static void registerPublicNotesTemplate(TachyonServer server) {
+        server.resources()
+                .registerTemplate(
+                        d -> d.name("public-template").uriTemplate("notes://{id}"),
+                        (ctx, request) -> TextResourceContents.of(request.uri(), "public", "text/plain"));
+    }
+
+    public static void scopePublicNotes(TachyonServer server) {
+        server.resources()
+                .register(
+                        d -> d.name("public-notes").uri(PUBLIC_NOTES).requiredScopes("files:read"),
+                        (ctx, request) -> TextResourceContents.of(PUBLIC_NOTES, "files", "text/plain"));
     }
 
     /** Registers one feature of each kind, hidden and not. */
@@ -207,6 +236,28 @@ public final class GuardedFeatures implements BearerTokenVerifier {
                 .register(
                         PromptDescriptor.of(ADMIN_PROMPT, "closed"),
                         (ctx, request) -> PromptResult.messages(List.of()));
+        server.prompts()
+                .register(
+                        PromptDescriptor.builder()
+                                .name(FILES_PROMPT)
+                                .requiredScopes("files:read")
+                                .build(),
+                        (ctx, request) -> PromptResult.messages(List.of()));
+        server.resources()
+                .register(
+                        d -> d.name("files-notes").uri(FILES_NOTES).requiredScopes("files:read"),
+                        (ctx, request) -> TextResourceContents.of(FILES_NOTES, "files", "text/plain"))
+                .registerTemplate(
+                        d -> d.name("files-template")
+                                .uriTemplate(FILES_TEMPLATE)
+                                .requiredScopes("files:read"),
+                        (ctx, request) -> TextResourceContents.of(request.uri(), "files", "text/plain"))
+                .registerTemplate(
+                        d -> d.name("public-files").uriTemplate("files://{path}"),
+                        (ctx, request) -> TextResourceContents.of(request.uri(), "public", "text/plain"));
+        server.completions()
+                .registerForPrompt(FILES_PROMPT, (ctx, request) -> CompletionResult.of(List.of("docs")))
+                .registerForResource(FILES_TEMPLATE, (ctx, request) -> CompletionResult.of(List.of("9")));
         server.completions()
                 .registerForPrompt(ADMIN_PROMPT, (ctx, request) -> CompletionResult.of(List.of("root")))
                 .registerForResource(ADMIN_TEMPLATE, (ctx, request) -> CompletionResult.of(List.of("42")));

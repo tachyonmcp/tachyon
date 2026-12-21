@@ -6,6 +6,9 @@ import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.ADMIN_NOTES;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.ADMIN_PROMPT;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.ADMIN_TEMPLATE;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.ADMIN_TOOL;
+import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.FILES_NOTES;
+import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.FILES_PROMPT;
+import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.FILES_TEMPLATE;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.PARTNER;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.PARTNER_TOOL;
 import static dev.tachyonmcp.e2e.mcp.GuardedFeatures.PUBLIC_NOTES;
@@ -19,6 +22,9 @@ import static java.time.Duration.ofMillis;
 import static java.time.Duration.ofSeconds;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.tachyonmcp.api.server.domain.TextResourceContents;
+import dev.tachyonmcp.api.server.features.completions.CompletionResult;
+import dev.tachyonmcp.api.server.features.prompts.PromptResult;
 import dev.tachyonmcp.core.server.observability.OperationInfo;
 import dev.tachyonmcp.core.server.observability.OperationKind;
 import dev.tachyonmcp.core.server.observability.OperationOutcome;
@@ -26,11 +32,14 @@ import dev.tachyonmcp.e2e.mcp.AbstractStatelessMcpE2eTest;
 import dev.tachyonmcp.e2e.mcp.GuardedFeatures;
 import dev.tachyonmcp.e2e.mcp.GuardedFeatures.Sabotage;
 import dev.tachyonmcp.e2e.mcp.TestBearerTokens;
+import dev.tachyonmcp.testkit.JsonRpcResponseAssert;
 import dev.tachyonmcp.testkit.Mcp20260728Client;
 import dev.tachyonmcp.testkit.McpTestClients;
 import dev.tachyonmcp.testkit.SseFrame;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -143,6 +152,7 @@ class AccessPolicyTest extends AbstractStatelessMcpE2eTest<Mcp20260728Client> {
 
     /** Completing the arguments of a hidden prompt or template would reveal it: it completes with nothing. */
     @Test
+    @DisplayName("[COMP-03] completions of hidden prompts and templates are empty like unknown ones")
     void completionsOfHiddenPromptsAndTemplatesAreEmptyLikeUnknownOnes() throws Exception {
         final var promptRef = """
                 {"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{
@@ -210,6 +220,48 @@ class AccessPolicyTest extends AbstractStatelessMcpE2eTest<Mcp20260728Client> {
         }
     }
 
+    @Test
+    void aPublicTemplateDoesNotGrantAccessToAScopedExactResource() throws Exception {
+        GuardedFeatures.registerPublicNotesTemplate(server);
+        try (var user = as(USER)) {
+            assertStepUp(user.post(read(FILES_NOTES)));
+            final var response = user.sendStreamingRequest(null, """
+                    {"jsonrpc":"2.0","id":4,"method":"subscriptions/listen",
+                     "params":{"notifications":{"resourceSubscriptions":["%s"]}}}
+                    """.formatted(FILES_NOTES));
+            try (var body = response.body()) {
+                assertThat(response.statusCode()).isEqualTo(403);
+                assertThat(response.headers().allValues("WWW-Authenticate"))
+                        .containsExactly(
+                                "Bearer error=\"insufficient_scope\", scope=\"files:read\", resource_metadata=\""
+                                        + TestBearerTokens.METADATA_URL + "\"");
+                assertThat(body.toList()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void aListenerStopsReceivingUpdatesWhenAResourceBecomesScoped() throws Exception {
+        GuardedFeatures.registerPublicNotesTemplate(server);
+        try (var user = as(USER);
+                var stream = user.openPostStream(null, """
+                        {"jsonrpc":"2.0","id":4,"method":"subscriptions/listen",
+                         "params":{"notifications":{"resourceSubscriptions":["%s","notes://other"]}}}
+                        """.formatted(PUBLIC_NOTES))) {
+            stream.await(frame -> frame.data().contains("acknowledged"), ofSeconds(5));
+            server.resources().notifyResourceUpdated(PUBLIC_NOTES);
+            stream.await(frame -> isUpdateOf(frame, PUBLIC_NOTES), ofSeconds(5));
+
+            GuardedFeatures.scopePublicNotes(server);
+            server.resources().notifyResourceUpdated(PUBLIC_NOTES);
+            server.resources().notifyResourceUpdated("notes://other");
+
+            stream.await(frame -> isUpdateOf(frame, "notes://other"), ofSeconds(5));
+            assertThat(stream.received(frame -> isUpdateOf(frame, PUBLIC_NOTES)))
+                    .hasSize(1);
+        }
+    }
+
     private static boolean isUpdateOf(SseFrame frame, String uri) {
         return frame.data().contains("notifications/resources/updated")
                 && frame.data().contains(uri);
@@ -237,6 +289,243 @@ class AccessPolicyTest extends AbstractStatelessMcpE2eTest<Mcp20260728Client> {
             assertThat(served.statusCode()).isEqualTo(200);
             assertThat(served.body()).contains("read");
             assertThat(guarded.ran()).containsExactly(READ_FILES);
+        }
+    }
+
+    private static void assertStepUp(HttpResponse<String> response) {
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.headers().allValues("WWW-Authenticate"))
+                .containsExactly("Bearer error=\"insufficient_scope\", scope=\"files:read\", resource_metadata=\""
+                        + TestBearerTokens.METADATA_URL + "\"");
+        assertThat(response.body()).isEmpty();
+    }
+
+    /** Every kind of feature steps up alike: listed to everyone, and refused with the challenge on each way in. */
+    @Test
+    @DisplayName(
+            "[COMP-03] a prompt, resource and template whose scope the caller lacks are listed and answered 403, completions included")
+    void aPromptResourceAndTemplateWhoseScopeTheCallerLacksAreListedAndAnsweredForbidden() throws Exception {
+        final var promptGet = """
+                {"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"%s"}}
+                """.formatted(FILES_PROMPT);
+        final var promptRef = """
+                {"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{
+                  "ref":{"type":"ref/prompt","name":"%s"},"argument":{"name":"user","value":"d"}}}
+                """.formatted(FILES_PROMPT);
+        final var resourceRef = """
+                {"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{
+                  "ref":{"type":"ref/resource","uri":"%s"},"argument":{"name":"id","value":"9"}}}
+                """.formatted(FILES_TEMPLATE);
+        try (var user = as(USER);
+                var writer = as(WRITER)) {
+            assertThat(user.post(list("prompts/list")).body()).contains(FILES_PROMPT);
+            assertThat(user.post(list("resources/list")).body()).contains(FILES_NOTES);
+            assertThat(user.post(list("resources/templates/list")).body()).contains(FILES_TEMPLATE);
+
+            assertStepUp(user.post(promptGet));
+            assertStepUp(user.post(read(FILES_NOTES)));
+            assertStepUp(user.post(read("files://7")));
+            assertStepUp(user.post(promptRef));
+            assertStepUp(user.post(resourceRef));
+            assertStepUp(user.post("""
+                    {"jsonrpc":"2.0","id":4,"method":"subscriptions/listen",
+                     "params":{"notifications":{"resourceSubscriptions":["%s","%s"]}}}
+                    """.formatted(PUBLIC_NOTES, FILES_NOTES)));
+
+            assertThat(writer.post(promptGet).body()).contains("\"messages\"");
+            JsonRpcResponseAssert.assertThat(writer.post(read(FILES_NOTES)))
+                    .isSuccess()
+                    .hasResult(
+                            "{\"contents\":[{\"uri\":\"notes://files\",\"mimeType\":\"text/plain\",\"text\":\"files\"}],\"cacheScope\":\"public\",\"resultType\":\"complete\",\"ttlMs\":0}");
+            JsonRpcResponseAssert.assertThat(writer.post(read("files://7")))
+                    .isSuccess()
+                    .hasResult(
+                            "{\"contents\":[{\"uri\":\"files://7\",\"mimeType\":\"text/plain\",\"text\":\"files\"}],\"cacheScope\":\"public\",\"resultType\":\"complete\",\"ttlMs\":0}");
+            assertThat(writer.post(promptRef).body()).contains("docs");
+            assertThat(writer.post(resourceRef).body()).contains("\"9\"");
+        }
+    }
+
+    /** A completion goes with the feature it completes: removing a scoped feature cannot leave it open. */
+    @Test
+    @DisplayName(
+            "[COMP-01] removing a scoped prompt, template or resource removes its completion; a standalone one stays")
+    void removingAScopedPromptOrTemplateRemovesItsCompletionButKeepsAStandaloneOne() throws Exception {
+        final var complete = """
+                {"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{
+                  "ref":{"type":"%s","%s":"%s"},"argument":{"name":"a","value":"d"}}}
+                """;
+        final var promptRef = complete.formatted("ref/prompt", "name", FILES_PROMPT);
+        final var templateRef = complete.formatted("ref/resource", "uri", FILES_TEMPLATE);
+        final var standaloneRef = complete.formatted("ref/prompt", "name", "standalone-prompt");
+        server.completions()
+                .registerForPrompt("standalone-prompt", (ctx, request) -> CompletionResult.of(List.of("free")));
+        try (var user = as(USER)) {
+            assertStepUp(user.post(promptRef));
+            assertStepUp(user.post(templateRef));
+            assertThat(user.post(standaloneRef).body()).contains("\"free\"");
+
+            assertThat(server.prompts().unregister(FILES_PROMPT)).isTrue();
+            assertThat(server.resources().unregisterTemplate("files-template")).isTrue();
+
+            for (var ref : List.of(promptRef, templateRef)) {
+                var response = user.post(ref);
+                assertThat(response.statusCode()).isEqualTo(200);
+                assertThat(response.body())
+                        .contains("\"values\":[]")
+                        .doesNotContain("\"docs\"")
+                        .doesNotContain("\"9\"");
+            }
+            server.completions().registerForResource(FILES_NOTES, (ctx, request) -> CompletionResult.of(List.of("n")));
+            assertThat(server.resources().unregisterByUri(FILES_NOTES)).isTrue();
+            assertThat(server.completions().unregisterForResource(FILES_NOTES))
+                    .as("a static resource's completion went with it")
+                    .isFalse();
+            assertThat(server.completions().unregisterForPrompt(FILES_PROMPT))
+                    .as("the prompt's completion went with it")
+                    .isFalse();
+            assertThat(server.completions().unregisterForResource(FILES_TEMPLATE))
+                    .as("the template's completion went with it")
+                    .isFalse();
+            assertThat(user.post(standaloneRef).body())
+                    .as("a completion registered for no feature is untouched")
+                    .contains("\"free\"");
+        }
+    }
+
+    @Test
+    @DisplayName("[COMP-01] a completion cannot switch handlers while its guard is being checked")
+    void replacingAFeatureDuringAuthorizationCannotExposeItsNewCompletion() throws Exception {
+        server.completions()
+                .registerForPrompt(PUBLIC_PROMPT, (ctx, request) -> CompletionResult.of(List.of("old")))
+                .registerForResource(PUBLIC_NOTES, (ctx, request) -> CompletionResult.of(List.of("old")));
+        try (var user = as(USER)) {
+            guarded.beforePermit(() -> {
+                server.prompts()
+                        .register(
+                                d -> d.name(PUBLIC_PROMPT).requiredScopes("files:read"),
+                                (ctx, request) -> PromptResult.messages(List.of()));
+                server.completions()
+                        .registerForPrompt(PUBLIC_PROMPT, (ctx, request) -> CompletionResult.of(List.of("protected")));
+            });
+            var prompt = completeRef("ref/prompt", "name", PUBLIC_PROMPT);
+            var promptResponse = user.post(prompt);
+            guarded.beforePermit(() -> {
+                GuardedFeatures.scopePublicNotes(server);
+                server.completions()
+                        .registerForResource(PUBLIC_NOTES, (ctx, request) -> CompletionResult.of(List.of("protected")));
+            });
+            var resource = completeRef("ref/resource", "uri", PUBLIC_NOTES);
+            var resourceResponse = user.post(resource);
+            guarded.beforePermit(() -> {});
+            assertStepUp(user.post(prompt));
+            assertStepUp(user.post(resource));
+            for (var response : List.of(promptResponse, resourceResponse)) {
+                JsonRpcResponseAssert.assertThat(response).isSuccess();
+                assertThat(response.body()).contains("\"values\":[]");
+            }
+        }
+    }
+
+    private static String completeRef(String type, String key, String value) {
+        // language=JSON
+        return """
+                {"jsonrpc":"2.0","id":1,"method":"completion/complete","params":{
+                  "ref":{"type":"%s","%s":"%s"},"argument":{"name":"a","value":"d"}}}
+                """.formatted(type, key, value);
+    }
+
+    /** A concrete URI's completion is guarded by the template that resolves it, and goes with its last guard. */
+    @Test
+    @DisplayName("[COMP-01] removing a template removes the concrete URI completions only it guarded")
+    void removingATemplateRemovesTheConcreteUriCompletionsOnlyItGuarded() throws Exception {
+        server.resources()
+                .registerTemplate(
+                        d -> d.name("vault").uriTemplate("vault://{id}").requiredScopes("files:read"),
+                        (ctx, request) -> TextResourceContents.of(request.uri(), "vault", "text/plain"));
+        server.completions()
+                .registerForResource("vault://9", (ctx, request) -> CompletionResult.of(List.of("v")))
+                .registerForResource("files://9", (ctx, request) -> CompletionResult.of(List.of("f")));
+        try (var user = as(USER)) {
+            assertStepUp(user.post(completeRef("ref/resource", "uri", "vault://9")));
+
+            assertThat(server.resources().unregisterTemplate("vault")).isTrue();
+            assertThat(server.resources().unregisterTemplate("files-template")).isTrue();
+
+            var orphan = user.post(completeRef("ref/resource", "uri", "vault://9"));
+            assertThat(orphan.statusCode()).isEqualTo(200);
+            assertThat(orphan.body()).contains("\"values\":[]").doesNotContain("\"v\"");
+            assertThat(server.completions().unregisterForResource("vault://9"))
+                    .as("no feature guards vault://9 any more, so its completion went with the template")
+                    .isFalse();
+            assertThat(user.post(completeRef("ref/resource", "uri", "files://9"))
+                            .body())
+                    .as("the public files://{path} template still guards files://9")
+                    .contains("\"f\"");
+            assertThat(server.completions().unregisterForResource("files://9")).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("[COMP-02] a failed removal leaves a standalone completion with the same key")
+    void aFailedRemovalLeavesAStandaloneCompletionWithTheSameKey() throws Exception {
+        server.completions()
+                .registerForPrompt("ghost", (ctx, request) -> CompletionResult.of(List.of("boo")))
+                .registerForResource("ghost://1", (ctx, request) -> CompletionResult.of(List.of("boo")));
+        try (var user = as(USER)) {
+            assertThat(server.prompts().unregister("ghost")).isFalse();
+            assertThat(server.resources().unregisterByUri("ghost://1")).isFalse();
+            assertThat(server.resources().unregisterTemplate("ghost://1")).isFalse();
+
+            assertThat(user.post(completeRef("ref/prompt", "name", "ghost")).body())
+                    .contains("\"boo\"");
+            assertThat(user.post(completeRef("ref/resource", "uri", "ghost://1"))
+                            .body())
+                    .contains("\"boo\"");
+        }
+    }
+
+    /** A feature the policy hides leaks its completion on removal just like a scoped one would. */
+    @Test
+    @DisplayName("[COMP-01] removing a hidden prompt or template removes its completion")
+    void removingAHiddenPromptOrTemplateRemovesItsCompletion() throws Exception {
+        try (var user = as(USER);
+                var admin = as(ADMIN)) {
+            assertThat(admin.post(completeRef("ref/prompt", "name", ADMIN_PROMPT))
+                            .body())
+                    .contains("\"root\"");
+            assertThat(admin.post(completeRef("ref/resource", "uri", ADMIN_TEMPLATE))
+                            .body())
+                    .contains("\"42\"");
+
+            assertThat(server.prompts().unregister(ADMIN_PROMPT)).isTrue();
+            assertThat(server.resources().unregisterTemplate("admin-template")).isTrue();
+
+            for (var caller : List.of(user, admin)) {
+                assertThat(caller.post(completeRef("ref/prompt", "name", ADMIN_PROMPT))
+                                .body())
+                        .contains("\"values\":[]")
+                        .doesNotContain("\"root\"");
+                assertThat(caller.post(completeRef("ref/resource", "uri", ADMIN_TEMPLATE))
+                                .body())
+                        .contains("\"values\":[]")
+                        .doesNotContain("\"42\"");
+            }
+            assertThat(server.completions().unregisterForPrompt(ADMIN_PROMPT)).isFalse();
+            assertThat(server.completions().unregisterForResource(ADMIN_TEMPLATE))
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void aListenerWhoHoldsTheScopeIsAcknowledgedTheScopedResource() throws Exception {
+        try (var writer = as(WRITER);
+                var stream = writer.openPostStream(null, """
+                        {"jsonrpc":"2.0","id":4,"method":"subscriptions/listen",
+                         "params":{"notifications":{"resourceSubscriptions":["%s"]}}}
+                        """.formatted(FILES_NOTES))) {
+            final var ack = stream.await(frame -> frame.data().contains("acknowledged"), ofSeconds(5));
+            assertThat(ack.data()).contains(FILES_NOTES);
         }
     }
 

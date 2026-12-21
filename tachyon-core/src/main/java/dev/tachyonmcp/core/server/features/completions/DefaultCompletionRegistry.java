@@ -7,8 +7,14 @@ import dev.tachyonmcp.api.server.features.completions.AsyncCompletionFn;
 import dev.tachyonmcp.api.server.features.completions.CompletionFn;
 import dev.tachyonmcp.api.server.features.completions.Completions;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,9 +27,16 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
 
     private static final Logger logger = LoggerFactory.getLogger(DefaultCompletionRegistry.class);
 
-    private final ConcurrentHashMap<String, AsyncCompletionFn> promptFns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, AsyncCompletionFn> resourceFns = new ConcurrentHashMap<>();
+    private record Registration(AsyncCompletionFn fn) {
+        Registration {
+            Objects.requireNonNull(fn);
+        }
+    }
+
+    private final ConcurrentHashMap<String, Registration> promptFns = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Registration> resourceFns = new ConcurrentHashMap<>();
     private final Mode mode;
+    private final ReentrantLock lock = new ReentrantLock();
 
     public DefaultCompletionRegistry() {
         this(Mode.AUTO);
@@ -44,7 +57,7 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
             logger.debug("Completion '{}' not registered: completions capability is OFF", promptName);
             return this;
         }
-        promptFns.put(promptName, fn);
+        locked(() -> promptFns.put(promptName, new Registration(fn)));
 
         return this;
     }
@@ -60,7 +73,7 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
             logger.debug("Completion for '{}' not registered: completions capability is OFF", uriOrTemplate);
             return this;
         }
-        resourceFns.put(uriOrTemplate, fn);
+        locked(() -> resourceFns.put(uriOrTemplate, new Registration(fn)));
         return this;
     }
 
@@ -70,7 +83,7 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
             logger.debug("Completion '{}' not registered: completions capability is OFF", promptName);
             return false;
         }
-        if (promptFns.putIfAbsent(promptName, adapt(fn)) == null) return true;
+        if (locked(() -> promptFns.putIfAbsent(promptName, new Registration(adapt(fn)))) == null) return true;
         logger.debug("Derived completion for prompt '{}' skipped: a handler is already registered", promptName);
         return false;
     }
@@ -81,7 +94,7 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
             logger.debug("Completion for '{}' not registered: completions capability is OFF", uriOrTemplate);
             return false;
         }
-        if (resourceFns.putIfAbsent(uriOrTemplate, adapt(fn)) == null) return true;
+        if (locked(() -> resourceFns.putIfAbsent(uriOrTemplate, new Registration(adapt(fn)))) == null) return true;
         logger.debug("Derived completion for resource '{}' skipped: a handler is already registered", uriOrTemplate);
         return false;
     }
@@ -95,20 +108,49 @@ public class DefaultCompletionRegistry implements CompletionRegistry {
 
     @Override
     public boolean unregisterForPrompt(String promptName) {
-        return promptFns.remove(promptName) != null;
+        return locked(() -> promptFns.remove(promptName)) != null;
     }
 
     @Override
     public boolean unregisterForResource(String uriOrTemplate) {
-        return resourceFns.remove(uriOrTemplate) != null;
+        return locked(() -> resourceFns.remove(uriOrTemplate)) != null;
     }
 
-    Optional<AsyncCompletionFn> findForPrompt(String promptName) {
-        return Optional.ofNullable(promptFns.get(promptName));
+    @Override
+    public <T> T removeGuarded(Supplier<T> removal) {
+        return locked(removal);
     }
 
-    Optional<AsyncCompletionFn> findForResource(String uriOrTemplate) {
-        return Optional.ofNullable(resourceFns.get(uriOrTemplate));
+    @Override
+    public Set<String> resourceReferences() {
+        return Set.copyOf(resourceFns.keySet());
+    }
+
+    private <T> @Nullable T locked(Supplier<@Nullable T> action) {
+        lock.lock();
+        try {
+            return action.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    Optional<AsyncCompletionFn> findForPrompt(String name, BooleanSupplier permitted) {
+        return authorized(promptFns, name, permitted);
+    }
+
+    Optional<AsyncCompletionFn> findForResource(String uri, BooleanSupplier permitted) {
+        return authorized(resourceFns, uri, permitted);
+    }
+
+    private static Optional<AsyncCompletionFn> authorized(
+            ConcurrentHashMap<String, Registration> handlers, String key, BooleanSupplier permitted) {
+        // Policy runs outside the writer lock. Even re-registering the same function creates a new guard boundary.
+        var registration = handlers.get(key);
+        if (!permitted.getAsBoolean() || registration == null || handlers.get(key) != registration) {
+            return Optional.empty();
+        }
+        return Optional.of(registration.fn());
     }
 
     /**

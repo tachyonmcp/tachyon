@@ -1050,7 +1050,7 @@
           "ignore": true,
           "code": "java.method.removed",
           "old": "method dev.tachyonmcp.api.server.features.tasks.Tasks dev.tachyonmcp.core.server.TachyonServer::tasks()",
-          "justification": "Not actually removed from the jar — annotated @ExperimentalApi for consistency with the Tasks feature it exposes, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
+          "justification": "Not actually removed from the jar - annotated @ExperimentalApi for consistency with the Tasks feature it exposes, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
           "attachments": {
             "since": "1.0.0-beta.23"
           }
@@ -1059,7 +1059,7 @@
           "ignore": true,
           "code": "java.method.removed",
           "old": "method dev.tachyonmcp.core.server.config.TasksConfig dev.tachyonmcp.core.server.config.CapabilitiesConfig::tasks()",
-          "justification": "Not actually removed from the jar — the TasksConfig record component is now @ExperimentalApi for consistency with TasksConfig itself, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
+          "justification": "Not actually removed from the jar - the TasksConfig record component is now @ExperimentalApi for consistency with TasksConfig itself, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
           "attachments": {
             "since": "1.0.0-beta.23"
           }
@@ -1068,7 +1068,7 @@
           "ignore": true,
           "code": "java.class.removed",
           "old": "class dev.tachyonmcp.core.server.config.TasksConfig",
-          "justification": "Not actually removed from the jar — annotated @ExperimentalApi since the tasks feature is unreleased and still evolving, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
+          "justification": "Not actually removed from the jar - annotated @ExperimentalApi since the tasks feature is unreleased and still evolving, which Revapi's element filter excludes from the tracked stable surface; see tachyon-api/revapi.json's TaskState entry",
           "attachments": {
             "since": "1.0.0-beta.23"
           }
@@ -1213,7 +1213,6 @@
           "attachments": {
             "since": "1.0.0-beta.29"
           }
-
         },
         {
           "ignore": true,
@@ -1400,7 +1399,6 @@
             "since": "1.0.0-beta.32"
           }
         },
-
         {
           "ignore": true,
           "code": "java.class.removed",
@@ -1577,26 +1575,6 @@
         },
         {
           "ignore": true,
-          "code": "java.method.numberOfParametersChanged",
-          "old": "method void dev.tachyonmcp.core.server.features.prompts.PromptMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.prompts.DefaultPromptRegistry, dev.tachyonmcp.api.json.JsonSchemaValidator)",
-          "new": "method void dev.tachyonmcp.core.server.features.prompts.PromptMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.prompts.DefaultPromptRegistry, dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry, dev.tachyonmcp.api.json.JsonSchemaValidator)",
-          "justification": "Prompt handler registration also registers its subscriptions/listen topic",
-          "attachments": {
-            "since": "1.0.0-SNAPSHOT"
-          }
-        },
-        {
-          "ignore": true,
-          "code": "java.method.numberOfParametersChanged",
-          "old": "method void dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry)",
-          "new": "method void dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry, dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry)",
-          "justification": "Resource handler registration also registers its subscriptions/listen topics",
-          "attachments": {
-            "since": "1.0.0-SNAPSHOT"
-          }
-        },
-        {
-          "ignore": true,
           "code": "java.method.removed",
           "old": "method java.lang.Object dev.tachyonmcp.core.protocol.ProtocolResponseMapper::subscriptionTaskStatusParams(dev.tachyonmcp.api.server.domain.RequestId, dev.tachyonmcp.api.server.features.tasks.TaskSnapshot)",
           "justification": "Task status notifications moved to the tasks extension's own subscriptions/listen topic",
@@ -1627,36 +1605,6 @@
         {
           "ignore": true,
           "code": "java.method.numberOfParametersChanged",
-          "old": "method void dev.tachyonmcp.core.server.features.completions.CompletionMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.completions.DefaultCompletionRegistry)",
-          "new": "method void dev.tachyonmcp.core.server.features.completions.CompletionMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.completions.DefaultCompletionRegistry, dev.tachyonmcp.core.server.features.prompts.DefaultPromptRegistry, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry)",
-          "justification": "Server wiring called only by DefaultTachyonServer: completion/complete needs the prompt and resource registries to ask the access policy whether the caller may see what a completion refers to, so a hidden prompt or template completes like an unknown one",
-          "attachments": {
-            "since": "1.1.0-SNAPSHOT"
-          }
-        },
-        {
-          "ignore": true,
-          "code": "java.method.numberOfParametersChanged",
-          "old": "method void dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry)",
-          "new": "method dev.tachyonmcp.core.server.features.subscriptions.SubscriptionTopic<dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers.ResourceUris> dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry, dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry)",
-          "justification": "Server wiring called only by DefaultTachyonServer: it also installs the subscriptions/listen resource topic, whose authorizer needs the registry to leave out URIs the access policy hides, and returns that topic so updates are published to it",
-          "attachments": {
-            "since": "1.1.0-SNAPSHOT"
-          }
-        },
-        {
-          "ignore": true,
-          "code": "java.method.returnTypeChanged",
-          "old": "method void dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry)",
-          "new": "method dev.tachyonmcp.core.server.features.subscriptions.SubscriptionTopic<dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers.ResourceUris> dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers::register(java.util.Map<java.lang.String, dev.tachyonmcp.core.server.RpcMethodHandler<?, ?>>, dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry, dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry)",
-          "justification": "Returns the resourceSubscriptions topic it registers (requested vs followed URIs), which replaces the public UPDATED constant: the topic's authorizer needs this registry, so it is built here and DefaultTachyonServer publishes updates to the instance it gets back",
-          "attachments": {
-            "since": "1.1.0-SNAPSHOT"
-          }
-        },
-        {
-          "ignore": true,
-          "code": "java.method.numberOfParametersChanged",
           "old": "method void dev.tachyonmcp.core.transport.netty.McpChannelInitializer::<init>(java.lang.String, boolean, dev.tachyonmcp.core.server.internal.ServerEngine, java.time.Duration, java.time.Duration, int, int, io.netty.channel.group.ChannelGroup, io.netty.handler.codec.http.cors.CorsConfig, java.util.List<java.lang.String>, java.util.function.Consumer<io.netty.channel.ChannelPipeline>)",
           "new": "method void dev.tachyonmcp.core.transport.netty.McpChannelInitializer::<init>(java.lang.String, java.lang.String, boolean, dev.tachyonmcp.core.server.internal.ServerEngine, java.time.Duration, java.time.Duration, int, int, io.netty.channel.group.ChannelGroup, io.netty.handler.codec.http.cors.CorsConfig, java.util.List<java.lang.String>, java.util.function.Consumer<io.netty.channel.ChannelPipeline>)",
           "justification": "livenessPath added: installs the opt-in LivenessHandler ahead of the guards when NetworkConfig#livenessPath is set (#474)",
@@ -1672,6 +1620,33 @@
           "justification": "livenessPath record component carries NetworkConfig#livenessPath to the Netty transport (opt-in liveness probe, #474)",
           "attachments": {
             "since": "1.1.0-SNAPSHOT"
+          }
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class dev.tachyonmcp.core.server.features.completions.CompletionMethodHandlers",
+          "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
+          "attachments": {
+            "since": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class dev.tachyonmcp.core.server.features.prompts.PromptMethodHandlers",
+          "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
+          "attachments": {
+            "since": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers",
+          "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
+          "attachments": {
+            "since": "1.2.0-SNAPSHOT"
           }
         }
       ]

@@ -2,8 +2,8 @@
 title: Declarative configuration
 tags: [concept, configuration, annotations]
 sources: [tachyon-api/src/main/java/dev/tachyonmcp/api/annotations/, tachyon-api/src/main/java/dev/tachyonmcp/api/server/features/annotations/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/annotations/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/AnnotationContext.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/json/JavaTypeSchemas.java]
-updated: 2026-10-01
-commit: cf8f85f7
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🏷️ Declarative configuration
@@ -23,6 +23,8 @@ TachyonServer.builder()
 Metadata class and invocation receiver can differ. The invoker resolves a callable method once and invokes the proxy, preserving advice ([TachyonAnnotationProvider#register](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/annotations/TachyonAnnotationProvider.java), [MethodInvoker#invocationMethod](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/annotations/MethodInvoker.java)). Bean discovery/lifecycle: [[spring-boot]]. External annotation providers: [[integrations]].
 
 ## ⚙️ Shared rules
+
+[TachyonAnnotationProvider#registerResource](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/annotations/TachyonAnnotationProvider.java) copies `@McpResource.requiredScopes` for both literal URIs and templates. Prompts and tools use the same descriptor policy → [[authentication]].
 
 | Rule | Contract | Proof |
 |---|---|---|

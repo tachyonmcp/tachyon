@@ -2,8 +2,8 @@
 title: Overview
 tags: [concept, architecture]
 sources: [pom.xml, Makefile, .github/workflows/build.yml, renovate.json5, .mvn/wrapper/maven-wrapper.properties, .github/workflows/release.yml, tachyon-core/pom.xml, integrations/pom.xml, extensions/pom.xml, tachyon-core/src/main/java/dev/tachyonmcp/core/server/TachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/ServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java]
-updated: 2026-12-20
-commit: 70269ace
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🛰️ Overview
@@ -54,7 +54,7 @@ Two-phase: `build()` constructs server + runs registrations, **no socket**; `sta
    - extensions: `withExtensions` instances first, then one per `withExtension` type (fresh builder `build()` per server; duplicate id ⇒ IAE) `DefaultServerBuilder#resolveExtensions`
    - executor = `threadFactory` given ? thread-per-task : VT executor `tachyon-vt-*` (`DefaultTachyonServer#defaultExecutor`)
    - `new DefaultTachyonServer(...)` → run `withTools/withResources/...` callbacks → annotation providers (each tool registration checks task support against the installed task runtime, `DefaultToolRegistry#register`); any throw ⇒ `close()` + rethrow.
-2. `DefaultTachyonServer` ctor `DefaultTachyonServer`: registries, `registerDefaults()` (`DefaultTachyonServer#registerDefaults`), `bootstrapExtensions()` (`DefaultTachyonServer#bootstrapExtensions`), change listeners (`DefaultTachyonServer#setupChangeListeners`), session janitor if sessions on.
+2. `DefaultTachyonServer` ctor `DefaultTachyonServer`: registries with the [[authentication]] flag for scope validation, `registerDefaults()` (`DefaultTachyonServer#registerDefaults`), `bootstrapExtensions()` (`DefaultTachyonServer#bootstrapExtensions`), change listeners (`DefaultTachyonServer#setupChangeListeners`), session janitor if sessions on.
 3. `start()` `DefaultTachyonServer#start`: lifecycle `ReentrantLock`, `new NettyServer(this, NettyServerConfig…)`, record bound host/port.
 4. `stop()` unbinds the transport only (restartable); `close()` `DefaultTachyonServer` is terminal → see [[concurrency]].
 

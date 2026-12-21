@@ -6,4 +6,5 @@ import dev.tachyonmcp.api.server.features.resources.AsyncResourceFn;
 import dev.tachyonmcp.api.server.features.resources.ResourceDescriptor;
 
 @InternalApi
-record ResourceEntry(ResourceDescriptor descriptor, AsyncResourceFn fn, boolean privateCaching) {}
+record ResourceEntry(ResourceDescriptor descriptor, AsyncResourceFn fn, boolean privateCaching)
+        implements DefaultResourceRegistry.Resolution {}

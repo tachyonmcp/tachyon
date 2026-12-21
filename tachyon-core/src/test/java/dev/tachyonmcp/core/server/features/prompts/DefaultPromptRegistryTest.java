@@ -20,6 +20,7 @@ import dev.tachyonmcp.core.protocol.mcp.v2025_11_25.models.GetPromptResult;
 import dev.tachyonmcp.core.protocol.mcp.v2025_11_25.models.ListPromptsResult;
 import dev.tachyonmcp.core.server.RpcMethodHandler;
 import dev.tachyonmcp.core.server.config.FeatureConfig;
+import dev.tachyonmcp.core.server.features.completions.DefaultCompletionRegistry;
 import dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
 import dev.tachyonmcp.core.server.session.DefaultDispatchContext;
@@ -35,7 +36,7 @@ class DefaultPromptRegistryTest {
 
     private final ServerEngine server = newEngine(b -> {});
     private final DefaultPromptRegistry registry =
-            new DefaultPromptRegistry(FeatureConfig.builder().build());
+            new DefaultPromptRegistry(FeatureConfig.builder().build(), false, new DefaultCompletionRegistry());
     private final HashMap<String, RpcMethodHandler<?, ?>> handlers = new HashMap<>();
 
     private static PromptDescriptor prompt(String name) {
@@ -95,7 +96,8 @@ class DefaultPromptRegistryTest {
 
     @Test
     void listWithCustomPageSize() {
-        var reg = new DefaultPromptRegistry(FeatureConfig.builder().pageSize(1).build());
+        var reg = new DefaultPromptRegistry(
+                FeatureConfig.builder().pageSize(1).build(), false, new DefaultCompletionRegistry());
         reg.register(prompt("a"), List.of());
         reg.register(prompt("b"), List.of());
         var result = reg.list(0, null);
@@ -105,7 +107,8 @@ class DefaultPromptRegistryTest {
 
     @Test
     void registerIsNoOpWhenPromptsCapabilityIsOff() {
-        var reg = new DefaultPromptRegistry(FeatureConfig.builder().off().build());
+        var reg = new DefaultPromptRegistry(
+                FeatureConfig.builder().off().build(), false, new DefaultCompletionRegistry());
         var changeCount = new AtomicInteger();
         reg.onChange(changeCount::incrementAndGet);
 

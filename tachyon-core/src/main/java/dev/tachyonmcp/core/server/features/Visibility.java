@@ -7,6 +7,8 @@ import dev.tachyonmcp.api.server.features.prompts.PromptDescriptor;
 import dev.tachyonmcp.api.server.features.resources.ResourceDescriptor;
 import dev.tachyonmcp.api.server.features.resources.ResourceTemplateDescriptor;
 import dev.tachyonmcp.api.server.features.tools.ToolDescriptor;
+import dev.tachyonmcp.api.server.security.SecurityContext;
+import dev.tachyonmcp.core.server.security.AccessPolicy;
 import dev.tachyonmcp.core.server.session.DispatchContext;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -34,11 +36,17 @@ public final class Visibility {
      * @throws IllegalArgumentException for any other kind of descriptor: nothing is guessed about it
      */
     public static boolean of(DispatchContext context, ServerFeature.Descriptor feature) {
+        return of(context.securityContext(), context.accessPolicy(), context::isExtensionEnabled, feature);
+    }
+
+    /** Applies the same visibility rules to a stream whose opening request has finished. */
+    public static boolean of(
+            SecurityContext caller, AccessPolicy policy, Predicate<String> enabled, ServerFeature.Descriptor feature) {
         final var extensionId = extensionId(feature);
-        if (extensionId != null && !context.isExtensionEnabled(extensionId)) {
+        if (extensionId != null && !enabled.test(extensionId)) {
             return false;
         }
-        return context.accessPolicy().permits(context.securityContext(), feature);
+        return policy.permits(caller, feature);
     }
 
     /** The filter a listing applies: {@link #of} for this request, in the shape the registries take. */

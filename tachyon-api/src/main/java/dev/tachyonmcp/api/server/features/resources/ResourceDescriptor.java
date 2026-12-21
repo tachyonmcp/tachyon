@@ -1,12 +1,14 @@
 /* Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors. */
 package dev.tachyonmcp.api.server.features.resources;
 
+import dev.tachyonmcp.api.annotations.ExperimentalApi;
 import dev.tachyonmcp.api.server.ServerFeature;
 import dev.tachyonmcp.api.server.domain.Annotations;
 import dev.tachyonmcp.api.server.domain.HasMeta;
 import dev.tachyonmcp.api.server.domain.Icon;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.immutables.value.Value;
 import org.jspecify.annotations.Nullable;
 
@@ -80,6 +82,25 @@ public interface ResourceDescriptor extends ServerFeature.Descriptor, HasMeta {
      * @return the icons
      */
     List<Icon> icons();
+
+    /**
+     * The OAuth scopes a caller must hold, every one of them, to read or subscribe to this resource; empty when it
+     * needs none. Access by a caller without all of them is answered {@code 403 Forbidden} with a
+     * step-up challenge (see {@link dev.tachyonmcp.api.server.security.SecurityContext#scopes()}); the
+     * resource stays listed. To hide it instead, refuse it in the server's access policy. This is
+     * server-side policy: it is not sent to clients in any other way. Names are compared exactly, and the
+     * declaration order is kept in the challenge. Each must be an RFC 6749 §3.3 scope-token (no space,
+     * quote or non-ASCII character), and the server must authenticate requests; registering the resource
+     * fails otherwise.
+     *
+     * @return the required scopes, in declaration order and without repeats
+     */
+    @ExperimentalApi
+    @Override
+    @Value.Default
+    default Set<String> requiredScopes() {
+        return Set.of();
+    }
 
     /**
      * Optional identifier of the extension that owns this resource.
@@ -259,6 +280,33 @@ public interface ResourceDescriptor extends ServerFeature.Descriptor, HasMeta {
          */
         default Builder icons(Icon... elements) {
             return icons(List.of(elements));
+        }
+
+        /**
+         * Sets the scopes a caller must hold, all of them, to read or subscribe to this resource; see {@link
+         * ResourceDescriptor#requiredScopes()}.
+         *
+         * @param requiredScopes the required scopes
+         * @return this builder
+         */
+        @ExperimentalApi
+        default Builder requiredScopes(Iterable<String> requiredScopes) {
+            if (requiredScopes.iterator().hasNext()) {
+                throw new UnsupportedOperationException("This builder does not support required scopes");
+            }
+            return this;
+        }
+
+        /**
+         * Sets the scopes a caller must hold, all of them, to read or subscribe to this resource; see {@link
+         * ResourceDescriptor#requiredScopes()}.
+         *
+         * @param requiredScopes the required scopes; none means it needs none
+         * @return this builder
+         */
+        @ExperimentalApi
+        default Builder requiredScopes(String... requiredScopes) {
+            return requiredScopes(List.of(requiredScopes));
         }
 
         /**

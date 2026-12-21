@@ -3,6 +3,7 @@ package dev.tachyonmcp.core.transport.netty.sse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
 import dev.tachyonmcp.core.transport.netty.ChannelHandlerUtils;
@@ -452,7 +453,7 @@ class PostSseStreamTest {
                 heartbeatInterval,
                 maxPendingBytes,
                 clock,
-                expiresAt);
+                SecurityContext.authenticated(() -> "user", List.of(), expiresAt));
     }
 
     /** The server's clock, moved by the channel's own time, so one {@code advanceTimeBy} drives both. */

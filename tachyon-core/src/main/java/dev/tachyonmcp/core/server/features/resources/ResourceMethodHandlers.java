@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors. */
 package dev.tachyonmcp.core.server.features.resources;
 
-import dev.tachyonmcp.api.server.ServerFeature;
+import dev.tachyonmcp.api.annotations.InternalApi;
 import dev.tachyonmcp.api.server.domain.ResourceContents;
 import dev.tachyonmcp.api.server.domain.ServerError;
 import dev.tachyonmcp.api.server.features.resources.ResourceRequest;
@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** JSON-RPC adapters for resource operations. */
+@InternalApi
 public final class ResourceMethodHandlers {
 
     /** {@code subscriptions/listen} opt-in to {@code notifications/resources/list_changed}. */
@@ -40,9 +41,9 @@ public final class ResourceMethodHandlers {
      * stream opened: a URI that named nothing then and names a hidden resource now is not reported.
      *
      * @param requested what the listener asked for, echoed in the acknowledgment
-     * @param visible whether the listener may see a resource, as decided for its own request
+     * @param mayDeliver whether the listener may receive an update, as decided for its own request
      */
-    public record ResourceUris(Set<String> requested, Predicate<ServerFeature.Descriptor> visible) {}
+    public record ResourceUris(Set<String> requested, Predicate<String> mayDeliver) {}
 
     private ResourceMethodHandlers() {}
 
@@ -60,9 +61,14 @@ public final class ResourceMethodHandlers {
                 REQUESTED_URIS.filterKey(),
                 (context, filter) -> {
                     var requested = REQUESTED_URIS.decoder().decode(context, filter);
-                    return requested == null ? null : new ResourceUris(requested, Visibility.to(context));
+                    return requested == null
+                            ? null
+                            : new ResourceUris(requested, uri -> registry.mayDeliver(uri, context));
                 },
-                (context, uris) -> uris,
+                (context, uris) -> {
+                    uris.requested().forEach(uri -> registry.authorize(uri, context));
+                    return uris;
+                },
                 uris -> List.copyOf(uris.requested()));
         subscriptions.register(LIST_CHANGED);
         subscriptions.register(updated);
@@ -151,16 +157,15 @@ public final class ResourceMethodHandlers {
                 return CompletableFuture.completedFuture(ServerErrors.invalidParams("Invalid resource URI"));
             }
             // A resource or template the caller may not see is not there: the answer is the unknown one.
-            var entry = registry.getByUri(mapped.uri());
-            if (entry != null && Visibility.of(context, entry.descriptor())) {
+            var resolution = registry.authorize(mapped.uri(), context);
+            if (resolution instanceof ResourceEntry entry) {
                 return readResult(
                         context,
                         mapped.uri(),
                         entry.privateCaching(),
                         () -> entry.fn().apply(context, mapped));
             }
-            var match = registry.matchTemplate(mapped.uri(), Visibility.to(context));
-            if (match == null) {
+            if (!(resolution instanceof DefaultResourceRegistry.TemplateMatch match)) {
                 return CompletableFuture.completedFuture(notFound(mapped.uri()));
             }
             var request = ResourceRequest.builder()
@@ -227,7 +232,8 @@ public final class ResourceMethodHandlers {
             }
             // Accepted alike for a URI nothing names and one the caller may not see. Visibility is
             // decided again at every delivery, so a URI that names a hidden resource later is not reported.
-            registry.subscribe(uri, session.id(), Visibility.to(context));
+            registry.authorize(uri, context);
+            registry.subscribe(uri, session.id(), updatedUri -> registry.mayDeliver(updatedUri, context));
             return context.responseMapper().emptyResult();
         }
     }

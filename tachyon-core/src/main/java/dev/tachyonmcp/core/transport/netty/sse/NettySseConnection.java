@@ -3,6 +3,7 @@ package dev.tachyonmcp.core.transport.netty.sse;
 
 import static dev.tachyonmcp.core.transport.netty.sse.SseManager.SSE_RETRY_DELAY_MS;
 
+import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.runtime.SseConnection;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import io.netty.buffer.ByteBufUtil;
@@ -73,6 +74,24 @@ public final class NettySseConnection implements SseConnection {
             boolean replaying,
             Duration stallTimeout,
             int maxPendingBytes) {
+        this(channel, onCloseAction, replaying, stallTimeout, maxPendingBytes, SecurityContext.anonymous());
+    }
+
+    private final SecurityContext caller;
+
+    @Override
+    public SecurityContext caller() {
+        return caller;
+    }
+
+    NettySseConnection(
+            Channel channel,
+            Runnable onCloseAction,
+            boolean replaying,
+            Duration stallTimeout,
+            int maxPendingBytes,
+            SecurityContext caller) {
+        this.caller = caller;
         this.channel = Objects.requireNonNull(channel, "channel");
         this.stallTimeout = Objects.requireNonNull(stallTimeout, "stallTimeout");
         this.maxHeldBytes =

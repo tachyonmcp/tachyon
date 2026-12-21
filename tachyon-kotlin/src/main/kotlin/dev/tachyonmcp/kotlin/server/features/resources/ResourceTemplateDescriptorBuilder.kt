@@ -43,6 +43,10 @@ public class ResourceTemplateDescriptorBuilder
         /** Associated icons. */
         public var icons: List<Icon> = emptyList()
 
+        /** OAuth scopes needed to read this template's resources; see [ResourceTemplateDescriptor.requiredScopes]. */
+        @ExperimentalApi
+        public var requiredScopes: List<String> = emptyList()
+
         /** Protocol extension metadata. */
         public var meta: Map<String, Any>? = null
 
@@ -62,6 +66,7 @@ public class ResourceTemplateDescriptorBuilder
                 .title(title)
                 .annotations(annotations)
                 .icons(icons)
+                .requiredScopes(requiredScopes)
                 .extensionId(extensionId)
                 .meta(meta)
                 .build()

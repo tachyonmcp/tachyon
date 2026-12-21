@@ -12,6 +12,7 @@ import dev.tachyonmcp.api.server.features.resources.ResourceRequest;
 import dev.tachyonmcp.core.protocol.mcp.v2025_11_25.models.ReadResourceRequestParams;
 import dev.tachyonmcp.core.server.RpcMethodHandler;
 import dev.tachyonmcp.core.server.config.ResourcesConfig;
+import dev.tachyonmcp.core.server.features.completions.DefaultCompletionRegistry;
 import dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry;
 import dev.tachyonmcp.core.server.session.DefaultDispatchContext;
 import java.util.HashMap;
@@ -26,8 +27,8 @@ class ResourceRequestDispatchTest {
     @Test
     void shouldPassRequestMetaToResourceFn() throws Exception {
         var server = newEngine(builder -> {});
-        var registry =
-                new DefaultResourceRegistry(server, ResourcesConfig.builder().build());
+        var registry = new DefaultResourceRegistry(
+                server, ResourcesConfig.builder().build(), false, new DefaultCompletionRegistry());
         var handlers = new HashMap<String, RpcMethodHandler<?, ?>>();
         ResourceMethodHandlers.register(handlers, registry, new SubscriptionRegistry(server));
         var captured = new AtomicReference<@Nullable ResourceRequest>();

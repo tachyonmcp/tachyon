@@ -308,7 +308,7 @@ public class McpOperationHandler extends ChannelInboundHandlerAdapter {
                 network.heartbeatInterval(),
                 network.maxPendingSseBytes(),
                 server.config().runtime().clock(),
-                caller.expiresAt());
+                caller);
         final var requestId = req.id();
         final var method = req.method();
         final var startNs = System.nanoTime();
@@ -527,7 +527,7 @@ public class McpOperationHandler extends ChannelInboundHandlerAdapter {
         if (local.isPresent()) {
             ownedBy(local, caller)
                     .ifPresentOrElse(
-                            found -> sseManager.openStream(ctx, found, lastEventId, cors, expiresAt),
+                            found -> sseManager.openStream(ctx, found, lastEventId, cors, caller),
                             () -> sendUnknownSession(ctx, cors));
             return;
         }
@@ -539,7 +539,7 @@ public class McpOperationHandler extends ChannelInboundHandlerAdapter {
                             cors,
                             session,
                             failure,
-                            found -> sseManager.openStream(ctx, found, lastEventId, cors, expiresAt)));
+                            found -> sseManager.openStream(ctx, found, lastEventId, cors, caller)));
         } catch (RejectedExecutionException e) {
             sendPlainTextAndClose(ctx, HttpResponseStatus.SERVICE_UNAVAILABLE, "Server shutting down", cors);
         }

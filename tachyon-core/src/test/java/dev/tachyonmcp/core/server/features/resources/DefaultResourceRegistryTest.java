@@ -15,6 +15,7 @@ import dev.tachyonmcp.api.server.domain.Role;
 import dev.tachyonmcp.api.server.domain.ServerError;
 import dev.tachyonmcp.api.server.domain.TextResourceContents;
 import dev.tachyonmcp.api.server.domain.UriTemplateValue;
+import dev.tachyonmcp.api.server.features.completions.CompletionResult;
 import dev.tachyonmcp.api.server.features.resources.ResourceDescriptor;
 import dev.tachyonmcp.api.server.features.resources.ResourceFn;
 import dev.tachyonmcp.api.server.features.resources.ResourceTemplateDescriptor;
@@ -30,6 +31,7 @@ import dev.tachyonmcp.core.runtime.SseConnection;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import dev.tachyonmcp.core.server.RpcMethodHandler;
 import dev.tachyonmcp.core.server.config.ResourcesConfig;
+import dev.tachyonmcp.core.server.features.completions.DefaultCompletionRegistry;
 import dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
 import dev.tachyonmcp.core.server.session.DefaultDispatchContext;
@@ -38,6 +40,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
@@ -52,8 +57,8 @@ class DefaultResourceRegistryTest {
             (ctx, request) -> TextResourceContents.of(request.uri(), "", "text/plain");
 
     private final ServerEngine server = newEngine(b -> {});
-    private final DefaultResourceRegistry registry =
-            new DefaultResourceRegistry(server, ResourcesConfig.builder().build());
+    private final DefaultResourceRegistry registry = new DefaultResourceRegistry(
+            server, ResourcesConfig.builder().build(), false, new DefaultCompletionRegistry());
     private final HashMap<String, RpcMethodHandler<?, ?>> handlers = new HashMap<>();
 
     private static ResourceDescriptor resource(String name) {
@@ -73,6 +78,65 @@ class DefaultResourceRegistryTest {
     @BeforeEach
     void setUp() {
         ResourceMethodHandlers.register(handlers, registry, new SubscriptionRegistry(server));
+    }
+
+    @Test
+    void removingEitherGuardPreservesTheCompletionUntilTheLastGuardIsGone() {
+        var completions = new DefaultCompletionRegistry();
+        var resources =
+                new DefaultResourceRegistry(server, ResourcesConfig.builder().build(), false, completions);
+        resources.register(resource("one"), EMPTY_HANDLER);
+        resources.registerTemplate(d -> d.name("template").uriTemplate("test://{id}"), EMPTY_HANDLER);
+        completions.registerForResource("test://one", (ctx, request) -> CompletionResult.of(List.of("one")));
+        completions.registerForResource("other://two", (ctx, request) -> CompletionResult.of(List.of("two")));
+        assertThat(resources.unregisterByUri("test://one")).isTrue();
+        assertThat(completions.resourceReferences()).contains("test://one");
+        resources.register(resource("one"), EMPTY_HANDLER);
+        assertThat(resources.unregisterTemplate("template")).isTrue();
+        assertThat(completions.resourceReferences()).contains("test://one");
+        assertThat(resources.unregisterByUri("test://one")).isTrue();
+        assertThat(completions.resourceReferences()).containsExactly("other://two");
+    }
+
+    @Test
+    void templatePublicationWaitsForResourceCompletionCleanup() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var completions = new DefaultCompletionRegistry() {
+            @Override
+            public boolean unregisterForResource(String uri) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("cleanup timed out");
+                } catch (InterruptedException e) {
+                    throw new AssertionError(e);
+                }
+                return super.unregisterForResource(uri);
+            }
+        };
+        var resources =
+                new DefaultResourceRegistry(server, ResourcesConfig.builder().build(), false, completions);
+        resources.register(resource("one"), EMPTY_HANDLER);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var removing = executor.submit(() -> resources.unregisterByUri("test://one"));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            var started = new CountDownLatch(1);
+            var published = new CountDownLatch(1);
+            var registering = executor.submit(() -> {
+                started.countDown();
+                resources.registerTemplate(d -> d.name("template").uriTemplate("test://{id}"), EMPTY_HANDLER);
+                published.countDown();
+            });
+            try {
+                assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(published.await(200, TimeUnit.MILLISECONDS)).isFalse();
+            } finally {
+                release.countDown();
+            }
+            assertThat(removing.get()).isTrue();
+            registering.get();
+            assertThat(resources.findTemplate("template")).isPresent();
+        }
     }
 
     @Test
@@ -123,7 +187,7 @@ class DefaultResourceRegistryTest {
     @Test
     void listWithCustomPageSize() {
         var reg = new DefaultResourceRegistry(
-                server, ResourcesConfig.builder().pageSize(1).build());
+                server, ResourcesConfig.builder().pageSize(1).build(), false, new DefaultCompletionRegistry());
         reg.register(resource("a"), EMPTY_HANDLER);
         reg.register(resource("b"), EMPTY_HANDLER);
         var result = reg.list(0, null);
@@ -134,7 +198,7 @@ class DefaultResourceRegistryTest {
     @Test
     void registerIsNoOpWhenResourcesCapabilityIsOff() {
         var reg = new DefaultResourceRegistry(
-                server, ResourcesConfig.builder().off().build());
+                server, ResourcesConfig.builder().off().build(), false, new DefaultCompletionRegistry());
         var changeCount = new AtomicInteger();
         reg.onChange(changeCount::incrementAndGet);
 
@@ -523,10 +587,10 @@ class DefaultResourceRegistryTest {
         // mutation serializes both on the map's per-key lock, so the subscription must survive.
         var uri = "test://resource/race";
         int iterations = 1_000;
-        try (var exec = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+        try (var exec = Executors.newFixedThreadPool(2)) {
             for (int i = 0; i < iterations; i++) {
                 registry.subscribe(uri, "leaver", d -> true);
-                var start = new java.util.concurrent.CountDownLatch(1);
+                var start = new CountDownLatch(1);
                 var unsub = exec.submit(() -> {
                     start.await();
                     registry.unsubscribe(uri, "leaver");
@@ -962,9 +1026,9 @@ class DefaultResourceRegistryTest {
         var u1 = "resource://a/1";
         var u2 = "resource://a/2";
         int iterations = 1_000;
-        try (var exec = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+        try (var exec = Executors.newFixedThreadPool(2)) {
             for (int i = 0; i < iterations; i++) {
-                var start = new java.util.concurrent.CountDownLatch(1);
+                var start = new CountDownLatch(1);
                 var r1 = exec.submit(() -> {
                     start.await();
                     registry.register(ResourceDescriptor.of(name, u1, null, null), EMPTY_HANDLER);

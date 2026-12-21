@@ -205,7 +205,7 @@ That request is answered `401` with `WWW-Authenticate: ApiKey realm="orders"`.
 - `badRequest(message)` is a `400` with no challenge; `badRequest(message, challenge)` adds one.
 - `unavailable(message, retryAfter)` is a `503` with `Retry-After` and no challenge: the credentials
   could not be checked right now, so the client keeps them and tries again.
-- `insufficientScope(scopes)` is a `403`. Tachyon throws it for a tool's `requiredScopes`; a handler
+- `insufficientScope(scopes)` is a `403`. Tachyon throws it for a feature's `requiredScopes`; a handler
   may throw it too. With bearer tokens the server answers with its own `insufficient_scope` challenge
   naming every scope; another scheme answers `403` without a challenge.
 - `bearerInvalidToken` (`401`) and `bearerInvalidRequest` (`400`) are the Bearer answers of
@@ -223,8 +223,8 @@ Return `SecurityContext.anonymous()` to let a request through unauthenticated.
 
 ## Required scopes
 
-A tool says which scopes it needs when it is registered, and Tachyon refuses the call before the tool
-runs:
+A tool, prompt, resource or resource template says which scopes it needs when it is registered, and
+Tachyon refuses access before its handler runs:
 
 ```java
 server.tools().register(
@@ -248,14 +248,25 @@ This is an HTTP status, never a JSON-RPC error or a `ToolResult.error`, as
 (§ Runtime Insufficient Scope) and [RFC 6750 §3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1) have it: a tool error tells the
 client nothing it can act on. Do not write `if (!scopes.contains(...))` in a handler for this.
 
-- **Where it is declared.** On the tool: `ToolDescriptor.Builder#requiredScopes`,
-  `@McpTool(requiredScopes = {...})`, or `requiredScopes = listOf(...)` in the Kotlin
-  `toolDescriptor { }`. It is server-side policy and is not sent to clients: `tools/list` is the same
-  for everyone and does not hide the tools a caller cannot call. No scopes declared, no check.
+- **Where it is declared.** On the descriptor: `requiredScopes(...)` on the builder of a
+  `ToolDescriptor`, `PromptDescriptor`, `ResourceDescriptor` or `ResourceTemplateDescriptor`;
+  `@McpTool`, `@McpPrompt` and `@McpResource` take `requiredScopes = {...}`; the Kotlin descriptor
+  scopes take `requiredScopes = listOf(...)`. Lists omit the scope names. Requiring a scope does
+  not hide a feature. An access policy can still hide it.
+- **Upgrading from 1.1.1.** The experimental Kotlin `ToolDescriptorScope.requiredScopes` now
+  defaults to `emptyList()`. Replace explicit `null` assignments with `emptyList()` and recompile.
+- **Every way in is checked.** `tools/call`, `prompts/get`, `resources/read` (a resource and a template
+  alike), `resources/subscribe`, `subscriptions/listen` for a resource URI, and `completion/complete`
+  for the prompt or template. A `subscriptions/listen` that names one scoped resource the caller may not
+  use is refused whole, as `403`.
+- **Overlapping resources.** Reads and subscriptions use the exact visible resource first, then
+  the most specific visible template. A broader template cannot waive the selected resource’s scopes.
+  Before each update, Tachyon checks the current registration against the subscribing caller’s
+  original identity and scopes. Replacing a resource can therefore stop updates to an open stream.
 - **What a scope is.** A plain OAuth scope token (RFC 6749 §3.3): no spaces, quotes or non-ASCII
-  characters, or registering the tool throws `IllegalArgumentException`.
+  characters, or registering the feature throws `IllegalArgumentException`.
 - **The server must authenticate.** With no `security(...)` configured every caller is anonymous and
-  holds no scope, so registering a tool with required scopes throws `IllegalStateException` instead of
+  holds no scope, so registering a feature with required scopes throws `IllegalStateException` instead of
   producing a tool nobody can call.
 - **A custom provider** gets the `403` without a challenge: `insufficient_scope` is a Bearer error
   (RFC 6750), and your scheme has no such thing. The scopes come from the `SecurityContext` your provider
@@ -275,11 +286,10 @@ client nothing it can act on. Do not write `if (!scopes.contains(...))` in a han
       return new VerifiedToken(new UserPrincipal(jwt.subject()), scopes, jwt.expiresAt(), audience(jwt));
   })
   ```
-- **Scopes never hide a tool.** A tool whose scopes the caller lacks is still in `tools/list`, and the
-  call is the `403` above: the MCP spec keeps `scopes_supported` minimal and has more scopes requested
-  "incrementally through the step-up authorization flow", which needs the tool to be visible. To hide a
-  tool from a caller, use the [access policy](#access-policy).
-- **Only `tools/call` today.** Resources, prompts and other methods have no declaration yet.
+- **Scopes never hide a feature.** A feature whose scopes the caller lacks is still listed, and using it
+  is the `403` above: the MCP spec keeps `scopes_supported` minimal and has more scopes requested
+  "incrementally through the step-up authorization flow", which needs the feature to be visible. To hide
+  a feature from a caller, use the [access policy](#access-policy).
 
 ## Access policy
 
@@ -314,8 +324,8 @@ record Staff(String name, Set<String> roles) implements Principal {
   (no values), a 2025-11-25 `resources/subscribe` (accepted, never delivered) and the resource URIs of a
   2026-07-28 `subscriptions/listen` (acknowledged, never delivered). A probe learns nothing about what
   is hidden.
-- **Pure and in memory.** It runs once per listed item and once per request that names a feature, on
-  the thread serving the request. Do the I/O at authentication and put the result on the principal.
+- **Pure and in memory.** Tachyon checks each candidate during lookup and listing, and checks
+  resource access again when delivering updates. Do the I/O at authentication and put the result on the principal.
 - **It fails closed.** A policy that throws fails the request with an internal error; nothing is
   served. A policy may throw `AuthenticationException` to answer `401`.
 - **The extension still counts.** A feature that belongs to an extension is visible only when the
@@ -482,9 +492,8 @@ whose request is still being authenticated. Keep it longer.
 
 ## Not yet built in
 
-- Required scopes for resources, prompts and other methods; only `tools/call` has them.
 - Configuring authentication from the Kotlin DSL or Spring Boot properties: only the Java `security(...)` exists.
 - Choosing what identifies a caller: sessions and tasks are bound to the principal's `getName()`.
 
-See [`../../specs/features/auth`](https://github.com/tachyonmcp/tachyon/blob/main/specs/auth/requirements.md)
+See [`../../specs/features/auth`](https://github.com/tachyonmcp/tachyon/blob/main/specs/features/auth/requirements.md)
 for the requirements, what each is proved by, and the open points.

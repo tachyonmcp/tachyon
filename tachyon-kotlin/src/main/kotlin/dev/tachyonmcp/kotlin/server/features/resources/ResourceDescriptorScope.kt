@@ -27,6 +27,10 @@ public class ResourceDescriptorScope
         public var size: Long? = null
         public var icons: List<Icon> = emptyList()
 
+        /** OAuth scopes a caller must hold, all of them, to read it; see [ResourceDescriptor.requiredScopes]. */
+        @ExperimentalApi
+        public var requiredScopes: List<String> = emptyList()
+
         /** Extension-ownership marker; set by extension implementations only, not by ordinary resources. */
         @ExperimentalApi
         public var extensionId: String? = null
@@ -45,6 +49,7 @@ public class ResourceDescriptorScope
                 .annotations(annotations)
                 .size(size)
                 .icons(icons)
+                .requiredScopes(requiredScopes)
                 .extensionId(extensionId)
                 .meta(meta)
                 .build()

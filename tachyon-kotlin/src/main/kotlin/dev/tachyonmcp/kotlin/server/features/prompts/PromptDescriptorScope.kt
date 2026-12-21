@@ -27,6 +27,10 @@ public class PromptDescriptorScope
         public var inputSchema: JsonSchema? = null
         public var icons: List<Icon>? = null
 
+        /** OAuth scopes a caller must hold, all of them, to get this prompt; see [PromptDescriptor.requiredScopes]. */
+        @ExperimentalApi
+        public var requiredScopes: List<String> = emptyList()
+
         /** Extension-ownership marker; set by extension implementations only, not by ordinary prompts. */
         @ExperimentalApi
         public var extensionId: String? = null
@@ -60,6 +64,7 @@ public class PromptDescriptorScope
                 .arguments(arguments.orEmpty())
                 .inputSchema(inputSchema)
                 .icons(icons.orEmpty())
+                .requiredScopes(requiredScopes)
                 .extensionId(extensionId)
                 .meta(meta)
                 .build()

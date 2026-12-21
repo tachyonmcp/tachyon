@@ -2,8 +2,8 @@
 title: SSE streams
 tags: [concept, transport, sse]
 sources: [tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/McpInitializationHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/sse/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/OutboundSseStream.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/OutboundSseStreamMessageRouter.java, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/McpOperationHandler.java]
-updated: 2026-10-16
-commit: bb3f717c
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 📡 SSE streams
@@ -73,7 +73,9 @@ Stalled peer: the channel stays non-writable, [SseHeartbeat#send](../../tachyon-
 
 ## ⏳ Token expiry
 
-A stream must not outlive the token that opened it. [SseExpiry#arm](../../tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/sse/SseExpiry.java) is called where a stream starts, next to `SseHeartbeat#enable`, from the only two places that turn a channel into an SSE channel: `SseManager#writeOpeningFrames` (the 2025 GET stream, stateful and stateless) and `PostSseStream#doStart` (a streamed POST response and the 2026 `subscriptions/listen` stream, which is a `PostSseStream`). It reads no channel state: the opener passes the `expiresAt` of its own caller (`SecurityContext#expiresAt` of the caller the handler took at its entry) to `SseManager#openStream` / `SseManager#openStatelessStream` and to the `PostSseStream` constructor, `null` for a caller whose credentials do not expire.
+A stream must not outlive the token that opened it. [SseExpiry#arm](../../tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/sse/SseExpiry.java) is called where a stream starts, next to `SseHeartbeat#enable`, from the only two places that turn a channel into an SSE channel: `SseManager#writeOpeningFrames` (the 2025 GET stream, stateful and stateless) and `PostSseStream#doStart` (a streamed POST response and the 2026 `subscriptions/listen` stream, which is a `PostSseStream`). The stateless GET takes an expiry instant. Stateful GET and POST streams keep their opening request’s caller and derive expiry from it.
+
+- [DefaultTachyonServer#sendSerializedNotification](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java) checks resource updates against the destination stream’s caller and sends on that same stream. [SseManager#missedEvents](../../tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/sse/SseManager.java) applies the reconnecting caller’s permissions before replay.
 
 - One timer per stream: `eventLoop().schedule` for `expiresAt - clock.instant()` (never negative, never early). `SseExpiry#arm` returns the timer; `PostSseStream#doClose` cancels it (`SseExpiry#cancel`), so a keep-alive connection serving many streamed responses keeps no timer for a stream that is over, and the GET stream cancels it from the channel's `closeFuture` (`SseManager#writeOpeningFrames`). Nothing per event, no allocation on the write path. `expiresAt == null` (anonymous, an API key) or a gap too large for a timer to count: no timer.
 - The timer calls the stream's own graceful close: `retry:` hint, `LastHttpContent`, connection close (`NettySseConnection#close`, `PostSseStream#close`). The same close a server-initiated disconnect uses, so a 2025 client resumes from `Last-Event-ID` and loses no event, and a 2026 client listens again.
