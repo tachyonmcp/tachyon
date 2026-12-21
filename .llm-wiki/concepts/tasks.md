@@ -27,7 +27,7 @@ Verdict: Tachyon does **not** run tasks. External system owns execution via `Tas
 | `TasksExtensionProvider` (`@InternalApi`) | creates `Builder`; `EngineBinding` ⇒ `TasksExtension#install`, `TasksExtension#attach` | `TasksExtensionProvider` |
 | `TaskRuntime` (core seam, `@InternalApi`) | what tool/subscription handlers need: `publish(DispatchContext, TaskSnapshot, ProgressToken)` hands a tool's task over with its caller; `NONE` when no extension | `TaskRuntime` |
 | `Owner` (core, `@InternalApi`) | who owns a task or a session: anonymous or `Named`; `equals` = same caller (sessions). The task gate compares keys itself (`TaskEngine#refuses`); `Owner#admits` has no production caller → [[findings]] | [Owner](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/security/Owner.java) |
-| `TasksExtensionSupport` (core, `@InternalApi`) | id + per-request gate `requireDeclared` | `TasksExtensionSupport` |
+| `TasksExtensionSupport` (core, `@InternalApi`) | id + per-request gate `requireDeclared`; `callRejection` (one check: `tools/call` answers -32021, `tools/list` hides the tool) | `TasksExtensionSupport` |
 
 Boundary: `engine` imports no protocol types, enforced by `EngineBoundaryTest` (future `tachyon-tasks` module for A2A; see [[findings]]).
 
@@ -44,7 +44,7 @@ Registration check: registering a `REQUIRED` or `OPTIONAL` tool w/o tasks extens
 | Protocol | Rule |
 |---|---|
 | 2025-11-25 (legacy augmentation) | client sends task-augmented call; `FORBIDDEN`/absent + augmented ⇒ -32601; `REQUIRED` + plain ⇒ -32601 (§ Tool-Level Negotiation) |
-| 2026-07-28 | no augmentation flag; `REQUIRED` ⇒ tasks extension must be declared (else -32021) |
+| 2026-07-28 | no augmentation flag; `REQUIRED` ⇒ tasks extension must be declared (else -32021, and `tools/list` leaves the tool out) |
 
 Tool returns `ToolResult.task(snapshot)` ⇒ checks (not FORBIDDEN, legacy must be augmented, extension declared on modern) ⇒ `taskRuntime().publish(context, snapshot, progressToken)` ⇒ `McpTaskBinding#publish` ⇒ `TaskEngine#publishAs(context, snapshot, McpTaskRoute.of(context.sessionId(), token))` (explicit: async tools map off the dispatch thread, and the dispatch context is the request's own fixed copy) ⇒ `createTaskResult`, observation outcome `TaskHandoff`. The caller owns the task; an owner conflict ⇒ ISE ⇒ generic `Internal error`, no `TaskHandoff`. Non-task result for REQUIRED/augmented ⇒ internal error; on 2026-07-28 an `InputRequired` round is exempt (SEP-2663 + SEP-2322), on 2025-11-25 it is not `ToolsCallHandler#mapResult`.
 

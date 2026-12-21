@@ -16,6 +16,7 @@ import dev.tachyonmcp.api.json.SchemaValidationError;
 import dev.tachyonmcp.api.server.domain.LoggingLevel;
 import dev.tachyonmcp.api.server.domain.ServerError;
 import dev.tachyonmcp.api.server.features.tasks.TaskSupport;
+import dev.tachyonmcp.api.server.features.tools.ToolDescriptor;
 import dev.tachyonmcp.api.server.features.tools.ToolRequest;
 import dev.tachyonmcp.api.server.features.tools.ToolResult;
 import dev.tachyonmcp.core.protocol.ProtocolRequestMapper;
@@ -77,7 +78,11 @@ public final class ToolMethodHandlers {
 
         @Override
         public Object handle(DispatchContext context, ProtocolRequestMapper.PageRequest page) {
-            var paginated = registry.list(page.limit(), page.cursor(), Visibility.to(context));
+            var paginated = registry.list(
+                    page.limit(),
+                    page.cursor(),
+                    Visibility.<ToolDescriptor>to(context)
+                            .and(tool -> TasksExtensionSupport.callRejection(context, tool.taskSupport()) == null));
             if (!paginated.cursorValid()) return invalidParams("Invalid cursor");
             return context.responseMapper().listToolsResult(paginated.items(), paginated.nextCursor());
         }
@@ -185,7 +190,7 @@ public final class ToolMethodHandlers {
                 }
                 return null;
             }
-            return taskSupport == TaskSupport.REQUIRED ? TasksExtensionSupport.requireDeclared(context) : null;
+            return TasksExtensionSupport.callRejection(context, taskSupport);
         }
 
         private Object mapResult(

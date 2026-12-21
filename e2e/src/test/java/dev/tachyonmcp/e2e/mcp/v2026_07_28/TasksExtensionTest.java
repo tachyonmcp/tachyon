@@ -3,6 +3,7 @@ package dev.tachyonmcp.e2e.mcp.v2026_07_28;
 
 import static dev.tachyonmcp.testkit.JsonRpcResponseAssert.assertThat;
 import static dev.tachyonmcp.testkit.McpHttpResponseAssert.assertThatResponse;
+import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.tachyonmcp.api.json.JsonSchema;
@@ -338,6 +339,36 @@ class TasksExtensionTest extends AbstractStatelessMcpE2eTest<McpClient> {
                     .as("a complete non-task result from a required-task tool stays an error")
                     .isJsonRpcError()
                     .hasErrorCode(-32603);
+        }
+    }
+
+    @Test
+    void toolsListHidesRequiredTaskToolsFromClientWithoutTasksExtension() throws Exception {
+        var snapshot = TaskSnapshot.working("workflow-list", Instant.parse("2026-08-27T07:00:00Z"), 1);
+        startTasksServer(new TestTaskConnector().publish(snapshot), "book", ToolResult.task(snapshot));
+        server.tools()
+                .register(
+                        b -> b.name("maybe").taskSupport(TaskSupport.OPTIONAL), (ctx, request) -> ToolResult.text("ok"))
+                .register(b -> b.name("plain"), (ctx, request) -> ToolResult.text("ok"));
+        var list = """
+                {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+                """;
+
+        try (var plain = createModernTestClient();
+                var declaring = tasksClient()) {
+            assertThatJson(plain.sendRpc(list).body())
+                    .inPath("$.result.tools[*].name")
+                    .isArray()
+                    .containsExactly("maybe", "plain");
+            assertThatJson(declaring.sendRpc(list).body())
+                    .inPath("$.result.tools[*].name")
+                    .isArray()
+                    .containsExactly("book", "maybe", "plain");
+
+            var call = plain.post("""
+                    {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"book","arguments":{}}}
+                    """);
+            assertThat(call).isJsonRpcError().hasHttpStatusCode(400).hasErrorCode(-32021);
         }
     }
 
