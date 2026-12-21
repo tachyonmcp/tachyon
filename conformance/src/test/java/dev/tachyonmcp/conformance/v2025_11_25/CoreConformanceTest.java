@@ -6,9 +6,9 @@ import dev.tachyonmcp.conformance.AbstractServerConformanceTest;
 /**
  * MCP conformance for protocol version 2025-11-25.
  */
-class ServerConformanceTest extends AbstractServerConformanceTest {
+class CoreConformanceTest extends AbstractServerConformanceTest {
 
-    ServerConformanceTest() {
+    CoreConformanceTest() {
         super(new ConformanceServer(), "0.1.16", "2025-11-25", true);
     }
 }

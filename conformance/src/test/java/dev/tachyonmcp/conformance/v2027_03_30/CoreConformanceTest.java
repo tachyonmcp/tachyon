@@ -8,9 +8,9 @@ import dev.tachyonmcp.conformance.v2026_07_28.ConformanceServer;
  * MCP conformance for the upcoming protocol version 2027-03-30, run as upstream's {@code draft} from a
  * pinned upstream {@code main} commit, reusing the 2026-07-28 server until the two revisions differ.
  */
-class ServerConformanceTest extends AbstractServerConformanceTest {
+class CoreConformanceTest extends AbstractServerConformanceTest {
 
-    ServerConformanceTest() {
+    CoreConformanceTest() {
         super(new ConformanceServer(), LATEST_MAIN_SHA, "draft", false);
     }
 }
