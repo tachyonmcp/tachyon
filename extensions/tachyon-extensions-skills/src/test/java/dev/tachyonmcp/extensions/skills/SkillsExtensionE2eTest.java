@@ -7,8 +7,11 @@ import static dev.tachyonmcp.extensions.skills.SkillTestFixtures.startServer;
 import static dev.tachyonmcp.testkit.JsonRpcResponseAssert.assertThat;
 import static net.javacrumbs.jsonunit.assertj.JsonAssertions.assertThatJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.tachyonmcp.api.server.extensions.ExtensionNegotiation;
+import dev.tachyonmcp.core.server.TachyonServer;
+import dev.tachyonmcp.core.server.config.ResourcesConfig;
 import dev.tachyonmcp.core.server.features.resources.MimeTypes;
 import dev.tachyonmcp.testkit.Mcp20251125Client;
 import dev.tachyonmcp.testkit.Mcp20260728Client;
@@ -53,6 +56,43 @@ class SkillsExtensionE2eTest {
 
     private static final SkillsRegistry combinedRegistry =
             new CompositeSkillsRegistry(filesystemSkillsRegistry, classpathSkillsRegistry);
+
+    @Test
+    @DisplayName("[SKILL-01] [SEP-2640] an empty skills catalog still advertises resources")
+    void emptySkillsCatalogAdvertisesResources() throws Exception {
+        try (var server = startServer(skills -> {});
+                var client = createClient(server.port())) {
+            client.discover().isSuccess().hasCapabilities("""
+                {"resources":"${json-unit.ignore}","extensions":{"io.modelcontextprotocol/skills":{"directoryRead":true}}}
+                """);
+            var list = client.sendRpc("""
+                {"jsonrpc":"2.0","id":1,"method":"skills/list"}
+                """);
+            assertThat(list).isSuccess().hasResult("""
+                {"skills":[],"resultType":"complete","ttlMs":0,"cacheScope":"public"}
+                """);
+        }
+        try (var server = startServer(skills -> {});
+                var client = new Mcp20251125Client(server.port())) {
+            var initialize = client.sendRpc("""
+                {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}
+                """);
+            assertThatJson(initialize.body())
+                    .inPath("$.result.capabilities.resources")
+                    .isObject();
+        }
+    }
+
+    @Test
+    @DisplayName("[SKILL-01] skills cannot be served with resources turned off")
+    void requiresResources() {
+        assertThatThrownBy(() -> TachyonServer.builder()
+                        .capabilities(capabilities -> capabilities.resources(
+                                ResourcesConfig.builder().off().build()))
+                        .withExtension(SkillsExtension.class, skills -> {})
+                        .build())
+                .hasMessageContaining("requires resources");
+    }
 
     @Test
     void classpathSkillsListedWithDigests() throws Exception {

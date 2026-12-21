@@ -95,6 +95,11 @@ public final class SkillsExtension implements ConfigurableExtension<SkillsExtens
     }
 
     @Override
+    public boolean requiresResources() {
+        return true;
+    }
+
+    @Override
     public ExtensionSettings serverSettings() {
         return ExtensionSettings.of(Map.of("directoryRead", true));
     }
