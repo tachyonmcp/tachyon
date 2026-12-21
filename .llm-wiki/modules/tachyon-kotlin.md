@@ -2,7 +2,7 @@
 title: tachyon-kotlin
 tags: [module, kotlin, dsl]
 sources: [tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/, tachyon-kotlin/src/main/resources/META-INF/services/, tachyon-kotlin-kt-schema/src/main/kotlin/dev/tachyonmcp/kotlin/server/json/ktschema/]
-updated: 2026-10-20
+updated: 2026-12-21
 commit: d263b96a
 ---
 
@@ -17,6 +17,8 @@ Verdict: thin adapter. DSL builder wraps Java `ServerBuilder`; `suspend` handler
 - `buildServer { … }` — build only `TachyonServerFactory#buildServer`.
 
 ## 🏗️ DSL
+
+- Tool, prompt, resource and template descriptor scopes pass `requiredScopes` to Java builders. [ToolDescriptorScope#requiredScopes](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/features/tools/ToolDescriptorScope.kt) defaults to an empty list. See [[authentication]].
 
 - [skills](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/config/SkillsExtensions.kt) checks the callback-created scope with `checkNotNull` before invoking configuration; no unchecked callback-dependent dereference. Its `EXACTLY_ONCE` configuration contract remains intact.
 - Domain factory facades retain explicit `@file:JvmName` alongside `@file:JvmSynthetic`: `AnnotationsFactory`, `Icons`, `PromptMessages`, `InputRequests`, `ResourceContentsFactory`, `ResourceLinks`, `TaskSnapshots`, `ToolAnnotationsFactory`. Kotlin functions keep their JVM owners while the facade classes are synthetic. [AnnotationsFactory](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/AnnotationsFactories.kt), [Icons](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/IconFactories.kt), [PromptMessages](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/PromptFactories.kt), [InputRequests](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/RequestFactories.kt), [ResourceContentsFactory](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/ResourceFactories.kt), [ResourceLinks](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/ResourceLinkFactories.kt), [TaskSnapshots](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/TaskSnapshotFactories.kt), [ToolAnnotationsFactory](../../tachyon-kotlin/src/main/kotlin/dev/tachyonmcp/kotlin/server/domain/ToolAnnotationsFactories.kt).

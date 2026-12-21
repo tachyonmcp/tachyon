@@ -189,7 +189,7 @@ public class McpInitializationHandler extends ChannelInboundHandlerAdapter {
                 network.heartbeatInterval(),
                 network.maxPendingSseBytes(),
                 server.config().runtime().clock(),
-                caller.expiresAt());
+                caller);
         final var transportCompletion = new CompletableFuture<Void>();
         dispatcher
                 .dispatchRequestAsync(
@@ -299,7 +299,7 @@ public class McpInitializationHandler extends ChannelInboundHandlerAdapter {
                 network.heartbeatInterval(),
                 network.maxPendingSseBytes(),
                 server.config().runtime().clock(),
-                caller.expiresAt());
+                caller);
         final var startNs = System.nanoTime();
         logger.debug("Initialize request: id={}", id);
 

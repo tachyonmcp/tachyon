@@ -82,7 +82,7 @@ public interface Prompts {
     }
 
     /**
-     * Removes the registered prompt with the specified name.
+     * Removes the registered prompt with the specified name, together with the completion registered for it.
      *
      * @param name the name of the prompt to remove
      * @return {@code true} if a registration was removed, {@code false} otherwise

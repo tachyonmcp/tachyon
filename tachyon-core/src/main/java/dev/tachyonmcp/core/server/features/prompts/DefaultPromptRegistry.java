@@ -9,7 +9,9 @@ import dev.tachyonmcp.api.server.features.prompts.PromptFn;
 import dev.tachyonmcp.api.server.features.prompts.Prompts;
 import dev.tachyonmcp.core.server.config.FeatureConfig;
 import dev.tachyonmcp.core.server.features.AbstractRegistry;
+import dev.tachyonmcp.core.server.features.completions.CompletionRegistry;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -22,15 +24,23 @@ public class DefaultPromptRegistry extends AbstractRegistry<PromptDescriptor, Pr
     private static final Logger logger = LoggerFactory.getLogger(DefaultPromptRegistry.class);
 
     private final FeatureConfig config;
+    private final boolean authenticated;
+    private final CompletionRegistry completions;
 
     /**
      * Creates a prompt registry with the given feature configuration.
      * <p>
-     * `@param` config the feature configuration governing registry behaviour and page size
+     *
+     * @param config the feature configuration governing registry behaviour and page size
+     * @param authenticated whether the server authenticates requests; a prompt declaring required scopes
+     *     is refused without it, because nobody could ever hold them
+     * @param completions the completions; a prompt's completion is removed with the prompt
      */
-    public DefaultPromptRegistry(FeatureConfig config) {
+    public DefaultPromptRegistry(FeatureConfig config, boolean authenticated, CompletionRegistry completions) {
         super(config.pageSize());
         this.config = config;
+        this.authenticated = authenticated;
+        this.completions = completions;
     }
 
     /**
@@ -50,6 +60,7 @@ public class DefaultPromptRegistry extends AbstractRegistry<PromptDescriptor, Pr
 
     @Override
     public Prompts registerAsync(PromptDescriptor descriptor, AsyncPromptFn fn) {
+        RequiredScopes.validateRegistration("Prompt", descriptor.name(), descriptor.requiredScopes(), authenticated);
         if (config.mode() == Mode.OFF) {
             logger.debug("Prompt '{}' not registered: prompts capability is OFF", descriptor.name());
             return this;
@@ -59,14 +70,19 @@ public class DefaultPromptRegistry extends AbstractRegistry<PromptDescriptor, Pr
     }
 
     /**
-     * Removes the registered prompt with the specified name.
+     * Removes the registered prompt with the specified name, and its completion first: a removed prompt
+     * leaves no completion behind that its scopes or visibility no longer guard.
      *
      * @param name the name of the prompt to remove
      * @return {@code true} if a prompt was removed, {@code false} if no matching prompt was registered
      */
     @Override
     public boolean unregister(String name) {
-        return removeItem(name);
+        return completions.removeGuarded(() -> {
+            if (get(name) == null) return false;
+            completions.unregisterForPrompt(name);
+            return removeItem(name);
+        });
     }
 
     /**

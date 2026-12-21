@@ -92,6 +92,7 @@ public interface ToolDescriptor extends ServerFeature.Descriptor, HasMeta {
      * @return the required scopes, in declaration order and without repeats
      */
     @ExperimentalApi
+    @Override
     Set<String> requiredScopes();
 
     /**

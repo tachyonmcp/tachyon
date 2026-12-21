@@ -72,7 +72,8 @@ public interface Resources {
     }
 
     /**
-     * Removes a registered resource with the specified name.
+     * Removes a registered resource with the specified name, together with the completion registered for its URI
+     * unless a resource template still resolves that URI.
      *
      * <p>{@code name} is not guaranteed unique — see {@link #register}. If more than one resource
      * shares {@code name}, one of them is removed; which one is unspecified. Prefer {@link
@@ -84,7 +85,8 @@ public interface Resources {
     boolean unregister(String name);
 
     /**
-     * Removes the registered resource with the specified uri.
+     * Removes the registered resource with the specified uri, together with the completion registered for it
+     * unless a resource template still resolves that URI.
      *
      * @param uri resource URI
      * @return true if resource was unregistered
@@ -176,7 +178,8 @@ public interface Resources {
     }
 
     /**
-     * Removes the registered resource template with the specified name.
+     * Removes the registered resource template with the specified name, together with the completions registered
+     * for its URI template and for each concrete URI it resolves that no other resource or template does.
      *
      * @param name the name of the resource template to remove
      * @return {@code true} if the resource template was removed, {@code false} otherwise

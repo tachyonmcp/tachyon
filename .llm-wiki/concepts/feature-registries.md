@@ -2,8 +2,8 @@
 title: Feature registries
 tags: [concept, tools, resources, prompts, completions, subscriptions]
 sources: [tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/handlers/, tachyon-api/src/main/java/dev/tachyonmcp/api/server/features/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/protocol/mcp/v2026_07_28/codecs/McpResponseMapper.java, extensions/tachyon-extensions-tasks/src/main/java/dev/tachyonmcp/extensions/tasks/McpTaskBinding.java]
-updated: 2026-10-19
-commit: 79625c4c
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🧰 Feature registries
@@ -35,7 +35,7 @@ Sync adapters assert VT: `HandlerFutures.assumeVirtualThread()` (Java `assert`) 
 | `DefaultToolRegistry` | extends above | name `[a-zA-Z0-9_\-./]+` ≤64 (SEP-986); input schema root `type: object`; output schema object; `x-mcp-header` rules; desc > 2048 warn | `DefaultToolRegistry` |
 | `DefaultPromptRegistry` | extends above | | `DefaultPromptRegistry#registerAsync` |
 | `DefaultResourceRegistry` | immutable `Index(byUri)` swapped under `ReentrantLock` (volatile read) + templates CHM + subscriptions CHM | **URI = identity**; same URI other name ⇒ IAE; cursor key = b64(name)+b64(uri); template dup name ⇒ IAE | `Index` |
-| `DefaultCompletionRegistry` | 2 CHMs | no change events | `DefaultCompletionRegistry` |
+| `DefaultCompletionRegistry` | 2 CHMs; writes under one lock | no change events | `DefaultCompletionRegistry` |
 
 Mode `OFF` ⇒ registration silently skipped (debug log) in every registry.
 
@@ -51,7 +51,7 @@ Tool registration also refuses what could never work, with `IllegalStateExceptio
 
 ## 👁️ Visibility
 
-One check, `Visibility#of(DispatchContext, ServerFeature.Descriptor)`: the feature's extension is negotiated AND `DispatchContext#accessPolicy` permits it to the caller. Lists pass `Visibility#to(context)` to `AbstractRegistry#list` / `DefaultResourceRegistry#list` (filtered before `Pagination#paginate`, so pages stay full and cursors stable). Named paths (`tools/call`, `prompts/get`, `resources/read` with `DefaultResourceRegistry#matchTemplate(uri, visible)`, `completion/complete`, `resources/subscribe`, the 2026 `resourceSubscriptions` topic via `DefaultResourceRegistry#isHidden`) answer a hidden feature exactly like an unknown one → [[authentication]].
+One check, `Visibility#of(DispatchContext, ServerFeature.Descriptor)`: the feature's extension is negotiated AND `DispatchContext#accessPolicy` permits it to the caller. Lists pass `Visibility#to(context)` to `AbstractRegistry#list` / `DefaultResourceRegistry#list` (filtered before `Pagination#paginate`, so pages stay full and cursors stable). Named paths (`tools/call`, `prompts/get`, `resources/read` with `DefaultResourceRegistry#authorize`, `completion/complete`, `resources/subscribe`, the 2026 `resourceSubscriptions` topic via `DefaultResourceRegistry#mayDeliver`) answer a hidden feature exactly like an unknown one → [[authentication]].
 
 ## 📄 Pagination
 
@@ -70,16 +70,17 @@ One check, `Visibility#of(DispatchContext, ServerFeature.Descriptor)`: the featu
 
 ## 📚 Resources specifics
 
-- `resources/read`: invalid URI (blank, >8192, `URISyntaxException`) ⇒ invalid params; exact URI match first, then **most specific template** (longest literal after stripping `{…}`, tie → name) `DefaultResourceRegistry#isValidResourceUri`, `DefaultResourceRegistry#matchTemplate`; not found ⇒ `RESOURCE_NOT_FOUND` with `{uri}` data.
+- `resources/read`: invalid URI (blank, >8192, `URISyntaxException`) ⇒ invalid params; exact URI match first, then **most specific template** (longest literal after stripping `{…}`, tie → name) `DefaultResourceRegistry#isValidResourceUri`, [DefaultResourceRegistry#resolve](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/resources/DefaultResourceRegistry.java); not found ⇒ `RESOURCE_NOT_FOUND` with `{uri}` data.
 - Registry entries carry private-cache isolation from metadata-sensitive annotated handlers into response mapping; ordinary handlers keep the public default ([DefaultResourceRegistry#privateCaching](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/resources/DefaultResourceRegistry.java), [ResourceMethodHandlers#readResult](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/resources/ResourceMethodHandlers.java)).
 - Template parsing: RFC 6570-ish `UriTemplate` (`UriTemplate#create`) → `Map<String, UriTemplateValue>`.
-- `resources/subscribe|unsubscribe` need session; `notifyResourceUpdated(uri)` → subscribed sessions + `subscriptions/listen` streams; dead session ids pruned lazily `DefaultResourceRegistry`.
+- `resources/subscribe|unsubscribe` need session; `notifyResourceUpdated(uri)` → subscribed sessions + `subscriptions/listen` streams; `DefaultResourceRegistry#mayDeliver` checks current visibility and scopes against the original subscriber before each update. Dead session ids pruned lazily `DefaultResourceRegistry`.
 - MIME guessing from bundled `mime-types.csv` (`ext,mime,isText`) `MimeTypes`.
 
 ## 🗣️ Prompts / completions specifics
 
 - `prompts/get`: prompt `inputSchema` (derived from arguments) validated with input validator `PromptsGetHandler#handleAsync`; result `PromptResult.Messages | InputRequired`.
 - `completion/complete`: no handler ⇒ empty result (not error); >100 values truncated + `hasMore=true` `CompletionCompleteHandler#MAX_VALUES`, `CompletionCompleteHandler#handleAsync`.
+- A completion goes with the feature that guards it: removing a prompt, a static resource or a template removes every completion reference it guarded that no remaining feature guards (a template guards its literal URI template and each concrete URI it resolves). A completion for a reference no feature ever guarded stays (standalone, e.g. `ProgrammaticCompletions`). The completions go first, inside `CompletionRegistry#removeGuarded`, the lock completion registration also takes, so none lands between the two removals and survives unguarded. Resource and template writers share the resource write lock during publication and cleanup. [DefaultCompletionRegistry#authorized](../../tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/completions/DefaultCompletionRegistry.java) reads the registration before and after the policy check without locking. Replacement yields no suggestions. A request past both reads may finish with the authorized handler. `DefaultPromptRegistry#unregister`, `DefaultResourceRegistry#unregisterByUri`, `DefaultResourceRegistry#unregisterTemplate`.
 - Completion registration is last-write-wins per target (`DefaultCompletionRegistry#registerForPromptAsync`). Derived handlers (enum auto-completion) instead go through the `@InternalApi` `CompletionRegistry#registerForPromptIfAbsent` / `#registerForResourceIfAbsent`, so an explicit handler is never clobbered. Public `Completions` deliberately has no if-absent method — a registration context carrying a caller's own `Completions` cannot take a derived handler and fails fast — see [[declarative-configuration]].
 
 ## 📡 subscriptions/listen (2026-07-28)

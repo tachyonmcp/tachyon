@@ -24,7 +24,7 @@ class SseManagerTest {
             }
 
             var manager = new SseManager(server);
-            var sent = manager.missedEvents("sess_replay", cursor("3"));
+            var sent = manager.missedEvents("sess_replay", cursor("3"), event -> true);
 
             assertThat(sent).hasSize(2);
             assertThat(sent.get(0).id()).isEqualTo("4");
@@ -42,7 +42,7 @@ class SseManagerTest {
             }
 
             var manager = new SseManager(server);
-            var sent = manager.missedEvents("sess_future", cursor("9999"));
+            var sent = manager.missedEvents("sess_future", cursor("9999"), event -> true);
 
             assertThat(sent).isEmpty();
         }
@@ -58,7 +58,7 @@ class SseManagerTest {
             }
 
             var manager = new SseManager(server);
-            var sent = manager.missedEvents("sess_zero", cursor("0"));
+            var sent = manager.missedEvents("sess_zero", cursor("0"), event -> true);
 
             assertThat(sent).hasSize(3);
             assertThat(sent.get(0).id()).isEqualTo("1");
@@ -79,7 +79,7 @@ class SseManagerTest {
                     new SessionEvent.NotificationEvent("sess_mixed", "notifications/test", "{}", 1300L, 2L, null));
 
             var manager = new SseManager(server);
-            var sent = manager.missedEvents("sess_mixed", cursor("0"));
+            var sent = manager.missedEvents("sess_mixed", cursor("0"), event -> true);
 
             assertThat(sent).hasSize(2);
             assertThat(sent.get(0).id()).isEqualTo("1");

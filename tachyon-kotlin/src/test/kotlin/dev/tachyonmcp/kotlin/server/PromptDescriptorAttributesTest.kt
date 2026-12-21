@@ -46,13 +46,15 @@ internal class PromptDescriptorAttributesTest {
     }
 
     @Test
-    fun `extensionId is not a flat prompt attribute, only settable via the descriptor scope`() {
+    fun `descriptor scope carries extension and required scopes`() {
         val descriptor =
             PromptDescriptor {
                 name = "summarize"
                 extensionId = "ext"
+                requiredScopes = listOf("files:read", "audit", "files:read")
             }
 
         descriptor.extensionId() shouldBe "ext"
+        descriptor.requiredScopes().toList() shouldBe listOf("files:read", "audit")
     }
 }

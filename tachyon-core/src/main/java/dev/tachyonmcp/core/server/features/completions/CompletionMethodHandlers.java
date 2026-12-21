@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors. */
 package dev.tachyonmcp.core.server.features.completions;
 
+import dev.tachyonmcp.api.annotations.InternalApi;
 import dev.tachyonmcp.api.server.domain.ServerError;
 import dev.tachyonmcp.api.server.features.completions.AsyncCompletionFn;
 import dev.tachyonmcp.api.server.features.completions.CompletionResult;
@@ -12,6 +13,7 @@ import dev.tachyonmcp.core.server.features.Visibility;
 import dev.tachyonmcp.core.server.features.prompts.DefaultPromptRegistry;
 import dev.tachyonmcp.core.server.features.resources.DefaultResourceRegistry;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
 import dev.tachyonmcp.core.server.session.DispatchContext;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** JSON-RPC adapter for completion operations. */
+@InternalApi
 public final class CompletionMethodHandlers {
 
     private CompletionMethodHandlers() {}
@@ -66,20 +69,19 @@ public final class CompletionMethodHandlers {
         public CompletionStage<Object> handleAsync(
                 DispatchContext context, ProtocolRequestMapper.CompletionCallRequest request) {
             // What the caller may not see completes like what does not exist: with nothing.
-            var hidden =
+            Optional<AsyncCompletionFn> fn =
                     switch (request.reference()) {
                         case CompletionReference.Prompt prompt ->
-                            prompts.find(prompt.name())
-                                    .filter(descriptor -> !Visibility.of(context, descriptor))
-                                    .isPresent();
+                            registry.findForPrompt(prompt.name(), () -> {
+                                var descriptor = prompts.find(prompt.name());
+                                if (descriptor.isEmpty()) return true;
+                                if (!Visibility.of(context, descriptor.get())) return false;
+                                RequiredScopes.check(context, descriptor.get());
+                                return true;
+                            });
                         case CompletionReference.Resource resource ->
-                            resources.isHidden(resource.uri(), Visibility.to(context));
-                    };
-            Optional<AsyncCompletionFn> fn = hidden
-                    ? Optional.empty()
-                    : switch (request.reference()) {
-                        case CompletionReference.Prompt prompt -> registry.findForPrompt(prompt.name());
-                        case CompletionReference.Resource resource -> registry.findForResource(resource.uri());
+                            registry.findForResource(
+                                    resource.uri(), () -> resources.mayComplete(resource.uri(), context));
                     };
             return fn.map(asyncCompletionFn -> HandlerFutures.invokeAndMap(
                             "Completion handler returned a null CompletionStage",

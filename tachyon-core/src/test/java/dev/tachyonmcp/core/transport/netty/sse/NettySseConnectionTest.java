@@ -103,7 +103,7 @@ class NettySseConnectionTest {
             var slow = newChannel(2);
             var first = resuming(slow);
             first.prime(event("5"));
-            first.replay(manager.missedEvents("sess_slow", cursor("5")));
+            first.replay(manager.missedEvents("sess_slow", cursor("5"), event -> true));
             assertThat(sentIds(slow)).containsExactly("5", "6");
 
             elapse(slow, STALL_TIMEOUT.minusMillis(1));
@@ -123,7 +123,7 @@ class NettySseConnectionTest {
             var resumed = newChannel(Integer.MAX_VALUE);
             var second = resuming(resumed);
             second.prime(event("6"));
-            second.replay(manager.missedEvents("sess_slow", cursor("6")));
+            second.replay(manager.missedEvents("sess_slow", cursor("6"), event -> true));
 
             assertThat(sentIds(resumed)).containsExactly("6", "7", "8");
             assertThat(resumed.isActive()).isTrue();

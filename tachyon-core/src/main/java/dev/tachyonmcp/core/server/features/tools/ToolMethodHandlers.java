@@ -28,7 +28,7 @@ import dev.tachyonmcp.core.server.features.tasks.TasksExtensionSupport;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
 import dev.tachyonmcp.core.server.json.JsonUtils;
 import dev.tachyonmcp.core.server.observability.CapturedPayload;
-import dev.tachyonmcp.core.server.security.AuthenticationException;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
 import dev.tachyonmcp.core.server.session.DispatchContext;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -147,10 +147,7 @@ public final class ToolMethodHandlers {
             }
             // Authorization before the arguments are looked at, and from the tool the body names: a
             // mirror header is never consulted.
-            var requiredScopes = handler.descriptor().requiredScopes();
-            if (!requiredScopes.isEmpty() && !context.securityContext().scopes().containsAll(requiredScopes)) {
-                return CompletableFuture.failedFuture(AuthenticationException.insufficientScope(requiredScopes));
-            }
+            RequiredScopes.check(context, handler.descriptor());
 
             var validationError = validateInput(handler.descriptor().inputSchema(), request);
             if (validationError != null) return CompletableFuture.completedFuture(invalidParams(validationError));

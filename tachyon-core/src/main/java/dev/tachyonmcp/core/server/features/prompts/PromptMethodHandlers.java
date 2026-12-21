@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors. */
 package dev.tachyonmcp.core.server.features.prompts;
 
+import dev.tachyonmcp.api.annotations.InternalApi;
 import dev.tachyonmcp.api.json.JsonDocument;
 import dev.tachyonmcp.api.json.JsonSchemaValidator;
 import dev.tachyonmcp.api.json.SchemaValidationError;
@@ -13,6 +14,7 @@ import dev.tachyonmcp.core.server.features.Visibility;
 import dev.tachyonmcp.core.server.features.subscriptions.SubscriptionRegistry;
 import dev.tachyonmcp.core.server.features.subscriptions.SubscriptionTopic;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
 import dev.tachyonmcp.core.server.session.DispatchContext;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -22,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** JSON-RPC adapters for prompt operations. */
+@InternalApi
 public final class PromptMethodHandlers {
 
     /** {@code subscriptions/listen} opt-in to {@code notifications/prompts/list_changed}. */
@@ -88,6 +91,7 @@ public final class PromptMethodHandlers {
             if (entry == null || !Visibility.of(context, entry.descriptor())) {
                 return CompletableFuture.completedFuture(ServerErrors.invalidParams("Prompt not found"));
             }
+            RequiredScopes.check(context, entry.descriptor());
             context.observation().info().target(entry.descriptor().name());
 
             var inputSchema = entry.descriptor().inputSchema();

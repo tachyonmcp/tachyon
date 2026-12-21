@@ -3,7 +3,7 @@ package dev.tachyonmcp.core.server.features.resources;
 
 import dev.tachyonmcp.api.annotations.InternalApi;
 import dev.tachyonmcp.api.runtime.InteractionContext;
-import dev.tachyonmcp.api.server.ServerFeature;
+import dev.tachyonmcp.api.server.ServerFeature.Descriptor;
 import dev.tachyonmcp.api.server.config.Mode;
 import dev.tachyonmcp.api.server.domain.ResourceContents;
 import dev.tachyonmcp.api.server.domain.UriTemplateValue;
@@ -14,15 +14,20 @@ import dev.tachyonmcp.api.server.features.resources.ResourceFn;
 import dev.tachyonmcp.api.server.features.resources.ResourceRequest;
 import dev.tachyonmcp.api.server.features.resources.ResourceTemplateDescriptor;
 import dev.tachyonmcp.api.server.features.resources.Resources;
+import dev.tachyonmcp.api.server.security.SecurityContext;
+import dev.tachyonmcp.core.runtime.Session;
 import dev.tachyonmcp.core.server.config.ResourcesConfig;
 import dev.tachyonmcp.core.server.features.ChangeSupport;
 import dev.tachyonmcp.core.server.features.Pagination;
+import dev.tachyonmcp.core.server.features.Visibility;
+import dev.tachyonmcp.core.server.features.completions.CompletionRegistry;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
 import dev.tachyonmcp.core.server.internal.ServerEngine;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
+import dev.tachyonmcp.core.server.session.DispatchContext;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -36,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,12 +73,14 @@ public class DefaultResourceRegistry implements Resources {
     private final ReentrantLock writeLock = new ReentrantLock();
 
     private final ConcurrentHashMap<String, ResourceTemplateEntry> templates = new ConcurrentHashMap<>();
-    /** URI → session id → whether that session's subscriber may see a resource, decided at delivery. */
-    final ConcurrentHashMap<String, ConcurrentHashMap<String, Predicate<ServerFeature.Descriptor>>> subscriptions =
+    /** URI → session id → whether an update may be delivered to that subscriber. */
+    final ConcurrentHashMap<String, ConcurrentHashMap<String, Predicate<String>>> subscriptions =
             new ConcurrentHashMap<>();
 
     private final ServerEngine server;
     private final ResourcesConfig config;
+    private final boolean authenticated;
+    private final CompletionRegistry completions;
 
     private final ChangeSupport changes = new ChangeSupport();
 
@@ -86,10 +94,19 @@ public class DefaultResourceRegistry implements Resources {
 
     /**
      * Creates a resource registry bound to the given server (for broadcasting subscription notifications).
+     *
+     * @param server the server
+     * @param config the resources configuration
+     * @param authenticated whether the server authenticates requests; a resource or template declaring
+     *     required scopes is refused without it, because nobody could ever hold them
+     * @param completions the completions; a resource's or template's completion is removed with it
      */
-    public DefaultResourceRegistry(ServerEngine server, ResourcesConfig config) {
+    public DefaultResourceRegistry(
+            ServerEngine server, ResourcesConfig config, boolean authenticated, CompletionRegistry completions) {
         this.server = server;
         this.config = config;
+        this.authenticated = authenticated;
+        this.completions = completions;
     }
 
     public void onChange(Runnable callback) {
@@ -135,6 +152,7 @@ public class DefaultResourceRegistry implements Resources {
 
     @Override
     public DefaultResourceRegistry registerAsync(ResourceDescriptor descriptor, AsyncResourceFn fn) {
+        RequiredScopes.validateRegistration("Resource", descriptor.name(), descriptor.requiredScopes(), authenticated);
         if (config.mode() == Mode.OFF) {
             logger.debug("Resource '{}' not registered: resources capability is OFF", descriptor.name());
             return this;
@@ -182,22 +200,27 @@ public class DefaultResourceRegistry implements Resources {
 
     @Override
     public boolean unregisterByUri(String uri) {
-        writeLock.lock();
-        try {
-            var current = index;
-            var removed = current.byUri().get(uri);
-            if (removed == null) {
-                return false;
+        boolean removed = completions.removeGuarded(() -> {
+            writeLock.lock();
+            try {
+                var current = index;
+                if (!current.byUri().containsKey(uri)) {
+                    return false;
+                }
+                if (!guardedByTemplate(uri, null)) {
+                    completions.unregisterForResource(uri);
+                }
+                var newByUri = new HashMap<>(current.byUri());
+                newByUri.remove(uri);
+                dropSubscriptions(uri);
+                index = new Index(Map.copyOf(newByUri));
+                return true;
+            } finally {
+                writeLock.unlock();
             }
-            var newByUri = new HashMap<>(current.byUri());
-            newByUri.remove(uri);
-            dropSubscriptions(uri);
-            index = new Index(Map.copyOf(newByUri));
-        } finally {
-            writeLock.unlock();
-        }
-        fireOnChange();
-        return true;
+        });
+        if (removed) fireOnChange();
+        return removed;
     }
 
     /**
@@ -299,14 +322,21 @@ public class DefaultResourceRegistry implements Resources {
 
     @Override
     public Resources registerTemplateAsync(ResourceTemplateDescriptor descriptor, AsyncResourceFn fn) {
+        RequiredScopes.validateRegistration(
+                "Resource template", descriptor.name(), descriptor.requiredScopes(), authenticated);
         if (config.mode() == Mode.OFF) {
             logger.debug("Resource template '{}' not registered: resources capability is OFF", descriptor.name());
             return this;
         }
-        final var prevEntry =
-                templates.putIfAbsent(descriptor.name(), ResourceTemplateEntry.of(descriptor, fn, privateCaching(fn)));
-        if (prevEntry != null) {
-            throw new IllegalArgumentException("Resource template '" + descriptor.name() + "' already exists");
+        writeLock.lock();
+        try {
+            final var prevEntry = templates.putIfAbsent(
+                    descriptor.name(), ResourceTemplateEntry.of(descriptor, fn, privateCaching(fn)));
+            if (prevEntry != null) {
+                throw new IllegalArgumentException("Resource template '" + descriptor.name() + "' already exists");
+            }
+        } finally {
+            writeLock.unlock();
         }
         fireOnChange();
         return this;
@@ -320,12 +350,45 @@ public class DefaultResourceRegistry implements Resources {
      */
     @Override
     public boolean unregisterTemplate(String name) {
-        var removed = templates.remove(name);
-        if (removed != null) {
-            fireOnChange();
+        boolean removed = completions.removeGuarded(() -> {
+            writeLock.lock();
+            try {
+                var template = templates.get(name);
+                if (template == null) {
+                    return false;
+                }
+                completions.resourceReferences().stream()
+                        .filter(reference -> guards(template, reference))
+                        .filter(reference -> getByUri(reference) == null && !guardedByTemplate(reference, template))
+                        .forEach(completions::unregisterForResource);
+                return templates.remove(name, template);
+            } finally {
+                writeLock.unlock();
+            }
+        });
+        if (removed) fireOnChange();
+        return removed;
+    }
+
+    /**
+     * Whether {@code template} guards the completion registered for {@code reference}: the reference
+     * names the template itself, or a concrete URI the template resolves ({@link #mayComplete}).
+     */
+    private static boolean guards(ResourceTemplateEntry template, String reference) {
+        if (template.descriptor().uriTemplate().equals(reference)) {
             return true;
         }
-        return false;
+        try {
+            template.uriTemplate().parse(reference);
+            return true;
+        } catch (IllegalArgumentException notMatched) {
+            return false;
+        }
+    }
+
+    /** Whether a template other than {@code excluded} guards the completion registered for {@code reference}. */
+    private boolean guardedByTemplate(String reference, @Nullable ResourceTemplateEntry excluded) {
+        return templates.values().stream().anyMatch(template -> template != excluded && guards(template, reference));
     }
 
     /**
@@ -366,65 +429,86 @@ public class DefaultResourceRegistry implements Resources {
         return fn instanceof SyncResourceFnAdapter(ResourceFn delegate) && delegate instanceof PrivateCachingResourceFn;
     }
 
-    record TemplateMatch(ResourceTemplateEntry entry, Map<String, UriTemplateValue> params) {}
+    sealed interface Resolution permits ResourceEntry, TemplateMatch, Missing {
+        @Nullable
+        Descriptor descriptor();
+    }
 
-    /**
-     * Whether {@code uriOrTemplate} names something the caller may not see: a resource registered under
-     * that URI, or a template that is that string or matches it, exists, and none of those {@code
-     * visible} lets through. A URI nothing names is not hidden, only unknown, and is treated alike by
-     * the caller (a subscription to it is accepted, as it is for a hidden one).
-     *
-     * @param uriOrTemplate a resource URI, or the URI template of a {@code ref/resource} completion
-     * @param visible tells whether the caller may see a resource or a template
-     * @return {@code true} if something is named and all of it is hidden
-     */
-    public boolean isHidden(String uriOrTemplate, Predicate<ServerFeature.Descriptor> visible) {
-        var named = new ArrayList<ServerFeature.Descriptor>();
-        var exact = index.byUri().get(uriOrTemplate);
-        if (exact != null) {
-            named.add(exact.descriptor());
+    private enum Missing implements Resolution {
+        UNKNOWN,
+        HIDDEN;
+
+        @Override
+        public @Nullable Descriptor descriptor() {
+            return null;
         }
-        for (var template : templates.values()) {
-            if (template.descriptor().uriTemplate().equals(uriOrTemplate) || matches(template, uriOrTemplate)) {
-                named.add(template.descriptor());
+    }
+
+    record TemplateMatch(ResourceTemplateEntry entry, Map<String, UriTemplateValue> params) implements Resolution {
+        @Override
+        public ResourceTemplateDescriptor descriptor() {
+            return entry.descriptor();
+        }
+    }
+
+    private Resolution resolve(String uri, Predicate<Descriptor> visible) {
+        var entry = getByUri(uri);
+        if (entry != null && visible.test(entry.descriptor())) {
+            return entry;
+        }
+        var missing = entry == null ? Missing.UNKNOWN : Missing.HIDDEN;
+        var matches = matchingTemplates(uri).iterator();
+        while (matches.hasNext()) {
+            var match = matches.next();
+            if (visible.test(match.descriptor())) {
+                return match;
             }
+            missing = Missing.HIDDEN;
         }
-        return !named.isEmpty() && named.stream().noneMatch(visible);
+        return missing;
     }
 
-    private static boolean matches(ResourceTemplateEntry template, String uri) {
-        try {
-            template.uriTemplate().parse(uri);
-            return true;
-        } catch (IllegalArgumentException notThisTemplate) {
-            return false;
+    Resolution authorize(String uri, DispatchContext context) {
+        var resolution = resolve(uri, Visibility.to(context));
+        var descriptor = resolution.descriptor();
+        if (descriptor != null) {
+            RequiredScopes.check(context, descriptor);
         }
+        return resolution;
     }
 
-    /**
-     * Finds the most specific registered resource template matching the URI.
-     *
-     * @param uri the resource URI to match
-     * @return the matching template and extracted parameters, or {@code null} if no template matches
-     */
-    @Nullable
-    TemplateMatch matchTemplate(String uri) {
-        return matchTemplate(uri, template -> true);
+    boolean mayDeliver(String uri, DispatchContext context) {
+        return mayDeliver(uri, context.securityContext(), Visibility.to(context));
     }
 
-    /**
-     * Finds the most specific registered resource template matching the URI among the ones {@code
-     * visible} lets through, so a template the caller may not see is never the one that answers.
-     *
-     * @param uri the resource URI to match
-     * @param visible tells whether the caller may see a template
-     * @return the matching template and extracted parameters, or {@code null} if no visible template
-     *     matches
-     */
-    @Nullable
-    TemplateMatch matchTemplate(String uri, Predicate<ResourceTemplateDescriptor> visible) {
+    /** Rechecks the destination stream independently of the subscribing request. */
+    public boolean mayDeliver(String uri, Session session, SecurityContext caller) {
+        var policy = server.config().security().accessPolicy();
+        return mayDeliver(uri, caller, feature -> Visibility.of(caller, policy, session::isExtensionEnabled, feature));
+    }
+
+    private boolean mayDeliver(String uri, SecurityContext caller, Predicate<Descriptor> visible) {
+        var resolution = resolve(uri, visible);
+        var descriptor = resolution.descriptor();
+        return descriptor == null ? resolution == Missing.UNKNOWN : RequiredScopes.held(caller, descriptor);
+    }
+
+    /** Checks a completion's literal reference, or falls back to concrete URI resolution. */
+    public boolean mayComplete(String uri, DispatchContext context) {
+        var literalTemplates = templateDescriptors().stream()
+                .filter(template -> template.uriTemplate().equals(uri))
+                .toList();
+        if (!literalTemplates.isEmpty()) {
+            var descriptor =
+                    literalTemplates.stream().filter(Visibility.to(context)).findFirst();
+            descriptor.ifPresent(feature -> RequiredScopes.check(context, feature));
+            return descriptor.isPresent();
+        }
+        return authorize(uri, context) != Missing.HIDDEN;
+    }
+
+    private Stream<TemplateMatch> matchingTemplates(String uri) {
         return templates.values().stream()
-                .filter(template -> visible.test(template.descriptor()))
                 .sorted(Comparator.comparingInt((ResourceTemplateEntry t) -> -URI_TEMPLATE_EXPRESSION
                                 .matcher(t.descriptor().uriTemplate())
                                 .replaceAll("")
@@ -438,9 +522,7 @@ public class DefaultResourceRegistry implements Resources {
                         return null;
                     }
                 })
-                .filter(Objects::nonNull)
-                .findFirst()
-                .orElse(null);
+                .filter(Objects::nonNull);
     }
 
     /**
@@ -456,12 +538,12 @@ public class DefaultResourceRegistry implements Resources {
      * per-key operation ({@code compute}/{@code computeIfPresent}), so a subscribe can never land
      * in a set that a concurrent unsubscribe has already unlinked from the map.
      */
-    void subscribe(String uri, String sessionId, Predicate<ServerFeature.Descriptor> visible) {
+    void subscribe(String uri, String sessionId, Predicate<String> mayDeliver) {
         subscriptions.compute(uri, (k, sessions) -> {
             if (sessions == null) {
                 sessions = new ConcurrentHashMap<>();
             }
-            sessions.put(sessionId, visible);
+            sessions.put(sessionId, mayDeliver);
             return sessions;
         });
     }
@@ -500,7 +582,7 @@ public class DefaultResourceRegistry implements Resources {
         for (var subscriber : subscribers.entrySet()) {
             // Decided now, not when the subscription was made: the URI may name a resource the caller may
             // not see that did not exist then, and an update would reveal it.
-            if (isHidden(uri, subscriber.getValue())) {
+            if (!subscriber.getValue().test(uri)) {
                 continue;
             }
             var sessionId = subscriber.getKey();

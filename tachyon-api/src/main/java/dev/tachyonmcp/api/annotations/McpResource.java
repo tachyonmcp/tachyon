@@ -61,4 +61,13 @@ public @interface McpResource {
      * @return the MIME type, or empty to infer it from the return value
      */
     String mimeType() default "";
+
+    /**
+     * OAuth scopes a caller must hold, all of them, to read or subscribe to this resource. A caller without them is
+     * answered {@code 403 Forbidden} before the method runs; the resource stays listed. See {@code
+     * ResourceDescriptor#requiredScopes()}; the server must authenticate, or registering the resource fails.
+     *
+     * @return the required scopes, or none
+     */
+    String[] requiredScopes() default {};
 }

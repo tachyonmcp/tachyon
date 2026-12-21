@@ -110,6 +110,7 @@ public abstract class AbstractServerConformanceTest {
                         .map(Map.Entry::getKey)
                         .toList()
                 : List.copyOf(listed.keySet());
+        assertThat(judged).as("scenarios selected for %s", getClass().getName()).isNotEmpty();
         var results = executed.stream().collect(Collectors.toMap(ScenarioResult::name, Function.identity()));
 
         var baselinePath = Path.of("conformance-baseline-" + suiteName + ".yml");

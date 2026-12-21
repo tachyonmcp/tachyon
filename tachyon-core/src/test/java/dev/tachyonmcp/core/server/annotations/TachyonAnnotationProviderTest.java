@@ -58,6 +58,59 @@ class TachyonAnnotationProviderTest {
     }
 
     @SuppressWarnings("unused")
+    static class GuardedFeatures {
+        @McpPrompt(requiredScopes = {"files:read"})
+        String secretPrompt() {
+            return "ok";
+        }
+
+        @McpResource(
+                uri = "notes://secret",
+                requiredScopes = {"files:read", "files:audit"})
+        String secretNotes() {
+            return "ok";
+        }
+
+        @McpResource(
+                uri = "files://{id}",
+                requiredScopes = {"files:read"})
+        String secretFile(String id) {
+            return id;
+        }
+
+        @McpResource(uri = "notes://open")
+        String openNotes() {
+            return "ok";
+        }
+    }
+
+    @Test
+    void aPromptResourceAndTemplateDeclareTheirRequiredScopesOnTheAnnotation() {
+        try (var server = TachyonServer.builder()
+                .security(s -> s.accessPolicy(AccessPolicy.permitAll())
+                        .authenticationProvider(request -> SecurityContext.anonymous()))
+                .annotations(a -> a.register(new GuardedFeatures()))
+                .build()) {
+            assertThat(server.prompts().find("secretPrompt").orElseThrow().requiredScopes())
+                    .containsExactly("files:read");
+            assertThat(server.resources().descriptors())
+                    .filteredOn(d -> d.uri().equals("notes://secret"))
+                    .singleElement()
+                    .satisfies(d -> assertThat(d.requiredScopes()).containsExactly("files:read", "files:audit"));
+            assertThat(server.resources().descriptors())
+                    .filteredOn(d -> d.uri().equals("notes://open"))
+                    .singleElement()
+                    .satisfies(d -> assertThat(d.requiredScopes()).isEmpty());
+            assertThat(server.resources().templateDescriptors())
+                    .singleElement()
+                    .satisfies(d -> assertThat(d.requiredScopes()).containsExactly("files:read"));
+        }
+        assertThatIllegalStateException()
+                .isThrownBy(() -> build(new GuardedFeatures()))
+                .withMessageContaining("declares required scopes");
+    }
+
+    @SuppressWarnings("unused")
     static class Plain {
         @McpTool
         String echo(String text) {

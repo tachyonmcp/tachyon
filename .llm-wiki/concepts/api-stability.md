@@ -2,8 +2,8 @@
 title: API stability
 tags: [concept, api, compat]
 sources: [tachyon-api/src/main/java/dev/tachyonmcp/api/annotations/, tachyon-api/revapi.json, tachyon-core/revapi.json, tachyon-core/pom.xml, tachyon-core/src/main/java/dev/tachyonmcp/core/server/internal/ServerEngine.java]
-updated: 2026-10-01
-commit: cf8f85f7
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🧱 API stability
@@ -32,6 +32,8 @@ Package-level: `package-info.java` with `@NullMarked` (+ `@InternalApi` for `tra
 Experimental notable: `Tasks`, `TaskConnector`, `ToolHandler`, `TypedToolFn`, `NetworkConfig`, `ObservabilityConfig`, `annotations(...)`, `pipelineCustomizer`, `sendRequest`, `comment()`.
 
 ## 🧬 Immutables
+
+[PromptDescriptor#requiredScopes](../../tachyon-api/src/main/java/dev/tachyonmcp/api/server/features/prompts/PromptDescriptor.java) uses `@Value.Default` so older implementations inherit an empty set while generated builders retain declared scopes. Resource descriptors follow the same pattern.
 
 Descriptors/requests/config in api use `@Value.Immutable` + style `typeImmutable="Default*"`, package-private impls, `builder()`/`of(...)` statics (e.g. `ToolDescriptor`, `ToolRequest`, `RuntimeConfig`). Generated to `target/generated-sources/annotations` (included in revapi sourcepath `pom.xml`).
 

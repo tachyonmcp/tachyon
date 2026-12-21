@@ -307,14 +307,13 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
         this.payloadSerializer = payloadSerializer1;
         this.payloadDeserializer = payloadDeserializer1;
         var caps = config.capabilities();
+        final var authenticated =
+                !(config.security().authentication() instanceof SecurityConfig.Authentication.Disabled);
         this.toolRegistry = new DefaultToolRegistry(
-                schemaFactory1,
-                caps.tools(),
-                () -> taskRuntime.executionConfigured(),
-                !(config.security().authentication() instanceof SecurityConfig.Authentication.Disabled));
-        this.resourceRegistry = new DefaultResourceRegistry(this, caps.resources());
-        this.promptRegistry = new DefaultPromptRegistry(caps.prompts());
+                schemaFactory1, caps.tools(), () -> taskRuntime.executionConfigured(), authenticated);
         this.completionRegistry = new DefaultCompletionRegistry(caps.completions());
+        this.resourceRegistry = new DefaultResourceRegistry(this, caps.resources(), authenticated, completionRegistry);
+        this.promptRegistry = new DefaultPromptRegistry(caps.prompts(), authenticated, completionRegistry);
         this.subscriptionRegistry = new SubscriptionRegistry(this);
         registerDefaults();
         bootstrapExtensions();
@@ -465,7 +464,7 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
     public void notifyResourceSubscriptions(String uri) {
         subscriptionRegistry.publish(
                 Objects.requireNonNull(resourcesUpdated, "resource topics not registered"),
-                uris -> uris.requested().contains(uri) && !resourceRegistry.isHidden(uri, uris.visible()),
+                uris -> uris.requested().contains(uri) && uris.mayDeliver().test(uri),
                 "notifications/resources/updated",
                 mapper -> Map.of("uri", uri));
     }
@@ -477,7 +476,8 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
         var notificationJson = JsonRpcCodec.serializeNotificationAsString("notifications/tasks/status", paramsJson);
         // Sent under TaskEntry's lock: offer, so a slow client closes its stream instead of stalling
         // every publisher of the task.
-        sendSerializedNotification(session, "notifications/tasks/status", paramsJson, notificationJson, null, true);
+        sendSerializedNotification(
+                session, "notifications/tasks/status", paramsJson, notificationJson, null, true, null);
     }
 
     private void notifyTaskProgress(
@@ -810,6 +810,16 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
     }
 
     @Override
+    public boolean mayDeliverNotification(
+            Session session, SecurityContext caller, SessionEvent.NotificationEvent event) {
+        if (!"notifications/resources/updated".equals(event.method())) return true;
+        if (event.paramsJson() == null
+                || !(JsonRpcCodec.readValue(event.paramsJson()) instanceof Map<?, ?> params)
+                || !(params.get("uri") instanceof String uri)) return false;
+        return resourceRegistry.mayDeliver(uri, session, caller);
+    }
+
+    @Override
     public void sendNotification(Session session, String method, Object params) {
         sendNotification(session, method, params, null);
     }
@@ -819,7 +829,7 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
             Session session, String method, @Nullable Object params, @Nullable OutboundSseStream stream) {
         var paramsStr = JsonRpcCodec.toJsonParams(params);
         var notificationJson = JsonRpcCodec.serializeNotificationAsString(method, paramsStr);
-        sendSerializedNotification(session, method, paramsStr, notificationJson, stream);
+        sendSerializedNotification(session, method, paramsStr, notificationJson, stream, false, params);
     }
 
     private void sendSerializedNotification(
@@ -828,7 +838,7 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
             String paramsStr,
             String notificationJson,
             @Nullable OutboundSseStream stream) {
-        sendSerializedNotification(session, method, paramsStr, notificationJson, stream, false);
+        sendSerializedNotification(session, method, paramsStr, notificationJson, stream, false, null);
     }
 
     private void sendSerializedNotification(
@@ -837,7 +847,8 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
             String paramsStr,
             String notificationJson,
             @Nullable OutboundSseStream stream,
-            boolean offer) {
+            boolean offer,
+            @Nullable Object params) {
         if (session.state() == SessionState.CLOSED) {
             return;
         }
@@ -847,6 +858,16 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
         var notificationEvent = new SessionEvent.NotificationEvent(
                 session.id(), method, paramsStr, System.currentTimeMillis(), sseEventId, streamKey);
         sessionEventStore.append(notificationEvent);
+
+        // A reconnect must not switch the destination after its credentials have been checked.
+        var connection = session.connection();
+        if (target == null && connection == SseConnection.noop()) return;
+        if ("notifications/resources/updated".equals(method)) {
+            var caller = target != null ? target.caller() : connection.caller();
+            if (!(params instanceof Map<?, ?> map)
+                    || !(map.get("uri") instanceof String uri)
+                    || !resourceRegistry.mayDeliver(uri, session, caller)) return;
+        }
 
         var sseEvent = new SseEvent(ServerEngine.wireEventId(sseEventId, streamKey), "message", notificationJson);
 
@@ -858,7 +879,7 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
                 target.writeEvent(sseEvent);
             }
         } else {
-            session.send(sseEvent);
+            connection.send(sseEvent);
         }
     }
 

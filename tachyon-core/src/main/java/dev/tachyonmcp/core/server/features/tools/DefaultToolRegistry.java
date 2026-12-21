@@ -19,7 +19,7 @@ import dev.tachyonmcp.core.server.config.FeatureConfig;
 import dev.tachyonmcp.core.server.features.AbstractRegistry;
 import dev.tachyonmcp.core.server.internal.HandlerFutures;
 import dev.tachyonmcp.core.server.json.JsonSchemaUtils;
-import dev.tachyonmcp.core.server.security.ScopeTokens;
+import dev.tachyonmcp.core.server.security.RequiredScopes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -104,12 +104,7 @@ public class DefaultToolRegistry extends AbstractRegistry<ToolDescriptor, ToolHa
         if (taskSupport != null && taskSupport != TaskSupport.FORBIDDEN && !tasksAvailable.getAsBoolean()) {
             throw new IllegalStateException("Tool '" + name + "' declares task support, which requires TasksExtension");
         }
-        descriptor.requiredScopes().forEach(ScopeTokens::require);
-        if (!descriptor.requiredScopes().isEmpty() && !authenticated) {
-            throw new IllegalStateException(
-                    "Tool '" + name + "' declares required scopes " + descriptor.requiredScopes()
-                            + ", which requires the server to authenticate requests: configure security(...)");
-        }
+        RequiredScopes.validateRegistration("Tool", name, descriptor.requiredScopes(), authenticated);
         JsonSchemaUtils.validateInputSchemaRoot(schemaFactory, name, descriptor.inputSchema());
         JsonSchemaUtils.validateHeaderAnnotations(schemaFactory, name, descriptor.inputSchema());
         JsonSchemaUtils.validateOutputSchemaRoot(schemaFactory, name, descriptor.outputSchema());

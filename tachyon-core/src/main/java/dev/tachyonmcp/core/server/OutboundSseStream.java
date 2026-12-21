@@ -2,6 +2,7 @@
 package dev.tachyonmcp.core.server;
 
 import dev.tachyonmcp.api.annotations.InternalApi;
+import dev.tachyonmcp.api.server.security.SecurityContext;
 import dev.tachyonmcp.core.runtime.SseEvent;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -22,6 +23,10 @@ import org.jspecify.annotations.Nullable;
  */
 @InternalApi
 public interface OutboundSseStream {
+    /** Credentials of the request that opened this stream. */
+    default SecurityContext caller() {
+        return SecurityContext.anonymous();
+    }
 
     /**
      * Returns the transport-channel identity backing this stream, or {@code null} when the

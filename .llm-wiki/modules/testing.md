@@ -3,7 +3,7 @@ title: Testing
 tags: [module, testing, e2e, conformance]
 sources: [pom.xml, e2e/src/test/, conformance/, Makefile, .github/scripts/verified-main.sh, .github/scripts/build-scope.sh, .github/workflows/examples.yml, reports/pom.xml, tachyon-core/src/test/, .github/workflows/build.yml, .github/workflows/release.yml]
 updated: 2026-12-21
-commit: 70269ace
+commit: cdaa9438
 ---
 
 # ✅ Testing
@@ -70,7 +70,7 @@ Pattern: abstract contract in root, one subclass per protocol package → same b
 | `v2027_03_30.ExtensionConformanceTest` | upstream `main` SHA | bare `--suite all` | the `[extension]` scenarios | reuses `ExtensionConformanceServer` |
 
 - One `npx … server --suite all` per class, run against one long-lived server, then one `list`. This is the TypeScript/Python SDK pattern (Python CI: legs `all@2025-11-25`, `all@2026-07-28`, bare `all`). `AbstractServerConformanceTest#serverConformance` parses the `=== SUMMARY ===` lines and emits DynamicTests:
-  - `every judged scenario ran`: executed ⊇ judged (all of `list --server --spec-version v`, or only `[extension]` for the bare run).
+  - `every judged scenario ran`: judged must be nonempty and executed ⊇ judged (all of `list --server --spec-version v`, or only `[extension]` for the bare run).
   - Then one test per judged scenario: failed and not in the baseline → fail, with check details from `server-<scenario>-<ts>/checks.json` (`ConformanceReportWriter#failedChecks`); failed and in the baseline → abort; passes but in the baseline → fail (stale entry).
 - The bare run is the only one that reaches the `[extension]` scenarios: `--spec-version` drops them, and upstream runs them on the 2026-07-28 wire. It also replays the timeline scenarios of the latest release (2026-07-28) and leaves out the 2025-11-25-only ones, which `list` still names. The spec-version runs already judge those, and they share the baseline file, so the bare run judges only the extension ones.
 - [ExtensionConformanceServer](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ExtensionConformanceServer.java) extends the 2026 [ConformanceServer#builder](../../conformance/src/test/java/dev/tachyonmcp/conformance/v2026_07_28/ConformanceServer.java) with `TasksExtension` (an in-memory connector), `SkillsExtension` (classpath `skills/greeting`), and the task fixtures upstream names (`greet`, `slow_compute`, `failing_job`, `protocol_error_job`, `confirm_delete`, `multi_input`, `test_tool_with_task`). It stays separate so the core suites run on a server without extensions. Its REQUIRED-task tools are hidden from a `tools/list` that did not declare the tasks extension (`TasksExtensionSupport#callRejection`), so `http-header-validation`, which calls the first listed tool, never picks one.
@@ -121,3 +121,5 @@ Explicit-name fixtures use Java parameter `arg0` with a different `@McpParam` na
 Stateless 2025 extension isolation has real-HTTP coverage for reused/fresh connections and a request pipelined behind a blocked `initialize` on one socket (held until `initialize` answers, then sees its own context, not the initializer's) ([StatelessExtensionNegotiationTest](../../e2e/src/test/java/dev/tachyonmcp/e2e/mcp/v2025_11_25/StatelessExtensionNegotiationTest.java)). Stateful declarations survive reconnect ([ExtensionNegotiationPolicyTest#requiredDeclarationSurvivesConnectionChange](../../e2e/src/test/java/dev/tachyonmcp/e2e/mcp/v2025_11_25/ExtensionNegotiationPolicyTest.java)).
 
 Slow-reader regression: `PostSseSlowReaderTest` (real TCP: non-reading client parks producer until writer idle close, event-loop barrier, client isolation; reading client gets full burst; slow reader behind a full budget still gets the final result; interrupted producer ends the stream with a gap-free prefix) and `PostSseStreamTest` (pending-flush accounting, deferred overflow close, final response past a full budget, buffer release via tracking allocator) → [[sse-streams]].
+
+Resource authorization regressions cover handler replacement in [AccessPolicyTest#replacingAFeatureDuringAuthorizationCannotExposeItsNewCompletion](../../e2e/src/test/java/dev/tachyonmcp/e2e/mcp/v2026_07_28/AccessPolicyTest.java) and live delivery and replay in [AccessPolicySessionTest#reconnectWithFewerScopesDoesNotReplayOrDeliverScopedUpdates](../../e2e/src/test/java/dev/tachyonmcp/e2e/mcp/v2025_11_25/AccessPolicySessionTest.java).

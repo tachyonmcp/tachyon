@@ -237,7 +237,8 @@ public final class TachyonAnnotationProvider implements AnnotationProvider {
                             builder -> builder.uri(uri)
                                     .name(name)
                                     .description(emptyToNull(resource.description()))
-                                    .mimeType(mimeType),
+                                    .mimeType(mimeType)
+                                    .requiredScopes(resource.requiredScopes()),
                             resourceFn);
             return;
         }
@@ -258,6 +259,7 @@ public final class TachyonAnnotationProvider implements AnnotationProvider {
                                 .name(name)
                                 .description(emptyToNull(resource.description()))
                                 .mimeType(mimeType)
+                                .requiredScopes(resource.requiredScopes())
                                 .build(),
                         resourceFn);
         declared.put(RESOURCE + uri, List.copyOf(variables));
@@ -290,6 +292,7 @@ public final class TachyonAnnotationProvider implements AnnotationProvider {
                 .register(
                         builder -> builder.name(name)
                                 .description(emptyToNull(prompt.description()))
+                                .requiredScopes(prompt.requiredScopes())
                                 .arguments(invoker.promptArguments()),
                         (ctx, request) -> ResultMappers.promptResult(
                                 prompt.role(),

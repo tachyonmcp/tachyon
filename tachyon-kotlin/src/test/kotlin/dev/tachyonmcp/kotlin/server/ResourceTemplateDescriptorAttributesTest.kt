@@ -38,14 +38,16 @@ internal class ResourceTemplateDescriptorAttributesTest {
     }
 
     @Test
-    fun `extensionId is not flat, only settable via the descriptor scope`() {
+    fun `descriptor scope carries extension and required scopes`() {
         val descriptor =
             ResourceTemplateDescriptor {
                 name = "file"
                 uriTemplate = "file:///{path}"
                 extensionId = "ext"
+                requiredScopes = listOf("files:read", "audit", "files:read")
             }
 
         descriptor.extensionId() shouldBe "ext"
+        descriptor.requiredScopes().toList() shouldBe listOf("files:read", "audit")
     }
 }

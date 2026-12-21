@@ -2,8 +2,8 @@
 title: Netty pipeline
 tags: [concept, transport, netty]
 sources: [tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/, tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/http/]
-updated: 2026-11-12
-commit: f930ddf6
+updated: 2026-12-21
+commit: cdaa9438
 ---
 
 # 🧪 Netty pipeline

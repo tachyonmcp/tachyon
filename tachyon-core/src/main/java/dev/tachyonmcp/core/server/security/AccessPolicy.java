@@ -21,15 +21,19 @@ import dev.tachyonmcp.api.server.security.SecurityContext;
  *                 || (caller.principal() instanceof Staff staff && staff.roles().contains("admin"));
  * }</pre>
  *
- * <p>Must be pure and fast: in memory, no I/O, no blocking, no side effects. It is called once for
- * every item of a list ({@code n} calls for {@code n} items; that cost is accepted) and once for each
- * request that names a feature, on the thread serving the request. A policy that throws is not
+ * <p>Must be pure and fast: in memory, no I/O, no blocking, no side effects. It runs for each
+ * candidate during listing or lookup and again at resource notification delivery. A policy that throws is not
  * "allowed": the request fails with an internal error. A policy may throw an {@link
  * AuthenticationException} to answer {@code 401}.
  *
- * <p>This is not the place for scopes. A tool's {@code requiredScopes} stay a step-up: the tool is
- * listed and a call without the scopes is answered {@code 403 insufficient_scope}, so a client can ask
- * for a token that covers it. A policy hides.
+ * <p>This is not the place for scopes. A feature's {@code requiredScopes}, on a tool, prompt, resource
+ * or resource template, stay a step-up: the feature is listed and using it without the scopes is
+ * answered {@code 403 insufficient_scope}, so a client can ask for a token that covers it. A policy
+ * hides. To hide what a caller lacks the scopes for, instead of stepping up, refuse it here:
+ *
+ * <pre>{@code
+ * AccessPolicy hideUnlessScoped = (caller, feature) -> caller.scopes().containsAll(feature.requiredScopes());
+ * }</pre>
  *
  * <p>The extension that owns a feature still has to be negotiated for the caller to see it; the policy
  * is asked in addition.
