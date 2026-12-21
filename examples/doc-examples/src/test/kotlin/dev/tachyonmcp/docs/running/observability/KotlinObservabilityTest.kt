@@ -1,5 +1,6 @@
 package dev.tachyonmcp.docs.running.observability
 
+import dev.tachyonmcp.api.json.JsonSchema
 import dev.tachyonmcp.docs.ForkedMain
 import dev.tachyonmcp.docs.kotlin.DOCUMENTED_PORT
 import dev.tachyonmcp.docs.kotlin.rpcResult
@@ -28,7 +29,10 @@ class KotlinObservabilityTest {
         TachyonServer(port = 0) {
             tool(
                 name = "greet",
-                inputSchema = """{"type":"object","properties":{"name":{"type":"string"}}}""",
+                inputSchema =
+                    JsonSchema.parse(
+                        """{"type":"object","properties":{"name":{"type":"string"}}}""",
+                    ),
             ) {
                 text("Hello, ${arguments.stringValue("name")}!")
             }

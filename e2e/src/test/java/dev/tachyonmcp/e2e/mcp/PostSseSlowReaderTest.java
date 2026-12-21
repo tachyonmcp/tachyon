@@ -10,7 +10,8 @@ import dev.tachyonmcp.core.transport.netty.ChannelHandlerUtils;
 import dev.tachyonmcp.testkit.Mcp20251125Client;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.DefaultEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.local.LocalIoHandler;
 import io.netty.util.concurrent.SingleThreadEventExecutor;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -118,7 +119,7 @@ class PostSseSlowReaderTest {
     void neverParksAForeignNettyLoopProducerAndClosesTheSlowClientInstead() throws Exception {
         final var channel = new AtomicReference<@Nullable Channel>();
         final var emitted = new CountDownLatch(1);
-        final var foreignLoop = new DefaultEventLoopGroup(1);
+        final var foreignLoop = new MultiThreadIoEventLoopGroup(1, LocalIoHandler.newFactory());
         try (final var server = TachyonServer.builder()
                 .network(n -> n.port(0).writerIdleTimeout(Duration.ofSeconds(30)))
                 .runtime(r -> r.shutdownGracePeriod(Duration.ofMillis(100)))

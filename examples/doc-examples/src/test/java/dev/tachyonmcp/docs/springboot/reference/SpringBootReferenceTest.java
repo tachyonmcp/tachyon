@@ -5,7 +5,7 @@ import dev.tachyonmcp.core.server.session.InMemorySessionStore;
 import dev.tachyonmcp.spring.boot.TachyonAutoConfiguration;
 import dev.tachyonmcp.testkit.McpTestClients;
 import org.junit.jupiter.api.Test;
-import org.springframework.aot.generate.ClassNameGenerator;
+import org.springframework.aot.generate.NameGenerator;
 import org.springframework.aot.generate.DefaultGenerationContext;
 import org.springframework.aot.generate.InMemoryGeneratedFiles;
 import org.springframework.aot.hint.RuntimeHints;
@@ -56,7 +56,7 @@ class SpringBootReferenceTest {
         var context = new GenericApplicationContext();
         context.registerBean(NativeHints.class);
         var generationContext = new DefaultGenerationContext(
-                new ClassNameGenerator(ClassName.get(SpringBootReferenceTest.class)), new InMemoryGeneratedFiles());
+                new NameGenerator(ClassName.get(SpringBootReferenceTest.class)), new InMemoryGeneratedFiles());
 
         new ApplicationContextAotGenerator().processAheadOfTime(context, generationContext);
 

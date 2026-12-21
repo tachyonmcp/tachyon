@@ -21,7 +21,6 @@
 
     <properties>
         <automatic.module.name>dev.tachyonmcp.annotations.mcpjava</automatic.module.name>
-        <mcp-java.version>1.0.0</mcp-java.version>
     </properties>
 
     <dependencies>
