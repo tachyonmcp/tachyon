@@ -3,7 +3,7 @@ title: Extensions
 tags: [concept, extensions, spi]
 sources: [tachyon-core/src/main/java/dev/tachyonmcp/core/transport/netty/ProtocolVersionHandler.java, tachyon-api/src/main/java/dev/tachyonmcp/api/server/extensions/, tachyon-api/src/main/java/dev/tachyonmcp/api/runtime/Extension.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/handlers/ExtensionNegotiator.java, tachyon-core/src/main/java/dev/tachyonmcp/core/protocol/mcp/v2026_07_28/transport/ExtensionNegotiationHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultTachyonServer.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/DefaultServerBuilder.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/McpDispatcher.java, tachyon-core/src/main/java/dev/tachyonmcp/core/protocol/mcp/v2026_07_28/transport/RequestValidationHandler.java, tachyon-core/src/main/java/dev/tachyonmcp/core/server/extensions/, tachyon-core/src/main/java/dev/tachyonmcp/core/server/features/tasks/TasksExtensionSupport.java]
 updated: 2026-12-21
-commit: cdaa9438
+commit: ad8cff9a
 ---
 
 # 🧩 Extensions
@@ -73,7 +73,7 @@ Capability requirement inside a handler: throw `MissingRequiredClientCapabilityE
 | Id | Impl | Mode | Page |
 |---|---|---|---|
 | `io.modelcontextprotocol/tasks` | `TasksExtension` (`tachyon-extensions-tasks`, via `withExtension`) | ALWAYS | [[tasks]] |
-| `io.modelcontextprotocol/skills` | `SkillsExtension` (via `withExtension` only) | ALWAYS, negotiation via builder (default **OPTIONAL**, same as SPI default; `REQUIRED` opt-in) | [[tachyon-extensions-skills]] |
+| `io.modelcontextprotocol/skills` | `SkillsExtension` (via `withExtension` only) | ALWAYS, negotiation via builder (default **OPTIONAL**, same as SPI default; `REQUIRED` opt-in) | [[tachyon-extensions-skills]]; `ServerExtension#requiresResources` |
 | `io.modelcontextprotocol/ui` | `AppsExtension` (`tachyon-extensions-apps`, via `withExtension` only) | ALWAYS, no owned methods, SPI default negotiation | [[tachyon-extensions-apps]] |
 | `dev.tachyonmcp/kotlin-coroutines` | `CoroutineRuntime` (internal, lifecycle only) | NEVER | [[tachyon-kotlin]] |
 

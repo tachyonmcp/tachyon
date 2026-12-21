@@ -165,7 +165,8 @@ Every file in every skill becomes a standard MCP resource at
 negotiating the Skills extension. Content type comes from `MimeTypes.guess(fileName)`
 (`tachyon-core`) and decides transport: text types (`text/*`, `application/json`,
 `application/yaml`, ...) are served as `TextResourceContents`; everything else as base64
-`BlobResourceContents`.
+`BlobResourceContents`. With the extension on, the server always declares the `resources` capability, as
+SEP-2640 requires, and `build()` fails if resources are turned off.
 
 Filesystem-backed files are re-read from disk on every `resources/read` — a file edited after the server started is served fresh, though its digest and size in `skills/list`/`skills/get` (computed once at scan time) won't reflect the edit until restart. Classpath-backed files are read once at scan time and cached in memory.
 
