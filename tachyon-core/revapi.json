@@ -1628,7 +1628,7 @@
           "old": "class dev.tachyonmcp.core.server.features.completions.CompletionMethodHandlers",
           "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
           "attachments": {
-            "since": "1.2.0-SNAPSHOT"
+            "since": "1.2.0"
           }
         },
         {
@@ -1637,7 +1637,7 @@
           "old": "class dev.tachyonmcp.core.server.features.prompts.PromptMethodHandlers",
           "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
           "attachments": {
-            "since": "1.2.0-SNAPSHOT"
+            "since": "1.2.0"
           }
         },
         {
@@ -1646,7 +1646,7 @@
           "old": "class dev.tachyonmcp.core.server.features.resources.ResourceMethodHandlers",
           "justification": "Now @InternalApi; excluded from the published API by the revapi element filter",
           "attachments": {
-            "since": "1.2.0-SNAPSHOT"
+            "since": "1.2.0"
           }
         }
       ]
