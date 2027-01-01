@@ -113,7 +113,9 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
     private final DefaultPromptRegistry promptRegistry;
     private final DefaultCompletionRegistry completionRegistry;
     private final SubscriptionRegistry subscriptionRegistry;
-    /** Where {@code notifications/resources/updated} goes on 2026-07-28; set once, when the handlers install. */
+    /**
+     * Where {@code notifications/resources/updated} goes on 2026-07-28; set once, when the handlers install.
+     */
     private @Nullable SubscriptionTopic<ResourceMethodHandlers.ResourceUris> resourcesUpdated;
 
     private final JsonSchemaValidator inputValidator;
@@ -127,7 +129,6 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
     private final List<ServerExtension> extensions;
     private final @Nullable Consumer<ChannelPipeline> pipelineCustomizer;
     private final Map<String, String> extensionMethodOwners = new ConcurrentHashMap<>();
-    private final Map<String, ServerExtension> extensionsById = new ConcurrentHashMap<>();
     private final Set<String> optionalNegotiationExtensionIds = ConcurrentHashMap.newKeySet();
     private @Nullable String bootstrappingExtensionId;
 
@@ -245,7 +246,7 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
                         new ServerCapabilities.Resources(resourcesConfig.subscribe(), resourcesConfig.listChanged()));
             case OFF -> {}
             case AUTO -> {
-                if (!resourceRegistry.isEmpty()) {
+                if (!resourceRegistry.isEmpty() || extensions.stream().anyMatch(ServerExtension::requiresResources)) {
                     builder.resources(new ServerCapabilities.Resources(
                             resourcesConfig.subscribe(), resourcesConfig.listChanged()));
                 }
@@ -613,7 +614,6 @@ final class DefaultTachyonServer implements ServerEngine, ExtensionContext {
         for (var method : ext.methods()) {
             extensionMethodOwners.put(method, ext.extensionId());
         }
-        extensionsById.put(ext.extensionId(), ext);
         if (ext.negotiation() == ExtensionNegotiation.OPTIONAL) {
             optionalNegotiationExtensionIds.add(ext.extensionId());
         } else if (isStateless()) {

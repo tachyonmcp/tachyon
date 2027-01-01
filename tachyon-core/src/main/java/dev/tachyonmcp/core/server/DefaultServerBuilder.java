@@ -5,6 +5,7 @@ import dev.tachyonmcp.api.json.JsonSchemaValidator;
 import dev.tachyonmcp.api.json.PayloadDeserializer;
 import dev.tachyonmcp.api.json.PayloadSerializer;
 import dev.tachyonmcp.api.server.config.JsonConfig;
+import dev.tachyonmcp.api.server.config.Mode;
 import dev.tachyonmcp.api.server.config.RuntimeConfig;
 import dev.tachyonmcp.api.server.config.ServerIdentity;
 import dev.tachyonmcp.api.server.extensions.ConfigurableExtension;
@@ -325,10 +326,17 @@ final class DefaultServerBuilder implements ServerBuilder {
     @Override
     public TachyonServer build() {
         var serverConfig = buildConfig();
+        var resolvedExtensions = resolveExtensions();
+        if (serverConfig.capabilities().resources().mode() == Mode.OFF) {
+            for (var extension : resolvedExtensions.extensions()) {
+                if (extension.requiresResources()) {
+                    throw new IllegalArgumentException("Extension " + extension.extensionId() + " requires resources");
+                }
+            }
+        }
         var sessionConfig = serverConfig.session();
         var sessionEventStore = sessionConfig.sessionEventStoreOrDefault();
         var sessionStore = sessionConfig.sessionStoreOrDefault();
-        var resolvedExtensions = resolveExtensions();
         final ExecutorService resolvedExecutor;
         if (threadFactory != null) {
             resolvedExecutor = Executors.newThreadPerTaskExecutor(threadFactory);

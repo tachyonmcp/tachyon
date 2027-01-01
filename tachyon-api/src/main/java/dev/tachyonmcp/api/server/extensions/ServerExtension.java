@@ -25,6 +25,16 @@ public interface ServerExtension extends Extension<InteractionContext> {
     AdvertiseMode advertiseMode();
 
     /**
+     * Declares a dependency on the resources capability. The server advertises resources even when
+     * the registry is empty and rejects configuration that explicitly disables resources.
+     *
+     * @return whether the extension requires resources
+     */
+    default boolean requiresResources() {
+        return false;
+    }
+
+    /**
      * Returns the set of JSON-RPC methods this extension handles.
      *
      * @return the set of JSON-RPC methods this extension handles
