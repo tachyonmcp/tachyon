@@ -246,7 +246,7 @@ jobs:
       - *snapshot
 
       - name: Verify examples
-        run: ./mvnw -q verify -f examples/pom.xml -b turbo -T1C -Dtachyon.version=1.2.0-SNAPSHOT --no-transfer-progress
+        run: make examples-snapshot-verify
 
       - name: Publish test results
         uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6

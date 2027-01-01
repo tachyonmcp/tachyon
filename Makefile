@@ -1,4 +1,4 @@
-.PHONY: all ci ci-lite ci-install build test lint package install-server conformance apidocs e2e clean format help mcp-inspector examples examples-snapshot jmh deploy claude-sbx docs-check docs-sync
+.PHONY: all ci ci-lite ci-install build test lint package install-server conformance apidocs e2e clean format help mcp-inspector examples examples-snapshot examples-snapshot-verify jmh deploy claude-sbx docs-check docs-sync
 
 .DEFAULT_GOAL := help
 
@@ -93,8 +93,11 @@ examples: ## Build live examples against published artifacts
 	@echo " ✅  Done!"
 
 examples-snapshot: install-server ## Build examples against local SNAPSHOT artifacts
+	@$(MAKE) examples-snapshot-verify
+
+examples-snapshot-verify:
 	@echo "🌤️ 🎬 Building SNAPSHOT examples..."
-	@./mvnw verify -b turbo -T1C -f examples/pom.xml -Dtachyon.version=1.2.0-SNAPSHOT $(MAVEN_ARGS)
+	@./mvnw -q verify -b turbo -T1C -f examples/pom.xml -Dtachyon.version=$$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("pom.xml").getroot().findtext("{http://maven.apache.org/POM/4.0.0}version"))') $(MAVEN_ARGS)
 	@echo " ✅  Done!"
 
 conformance: ## Run MCP conformance suite

@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Konstantin Pavlov/IT Staff and contributors.
 """Consistency checks that Maven itself cannot express.
 
-* tachyon-bom has no parent and lists exactly the dev.tachyonmcp artifacts managed by the root pom;
+* tachyon-bom has no parent, matches the root version, and lists its managed dev.tachyonmcp artifacts;
 * the BOM's release profile pins the same plugin versions as the root release profile;
 * every published module (jar, not install-skipped) declares its own unique automatic.module.name.
 """
@@ -53,6 +53,9 @@ def main():
 
     if bom.find("m:parent", NS) is not None:
         errors.append("tachyon-bom/pom.xml must not have a <parent> (it would leak the build's dependencyManagement)")
+
+    if text(root, "m:version") != text(bom, "m:version"):
+        errors.append(f"version differs: pom.xml={text(root, 'm:version')} tachyon-bom={text(bom, 'm:version')}")
 
     in_root, in_bom = managed_tachyon_artifacts(root), managed_tachyon_artifacts(bom)
     for artifact in sorted(in_root - in_bom):
